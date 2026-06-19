@@ -1,13 +1,18 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import Modal from '../components/Modal';
+import ConfirmModal from '../components/ConfirmModal';
 import Pagination from '../components/Pagination';
 import { useAuth } from '../context/AuthContext';
+import { useDateFilter } from '../hooks/useDateFilter';
+import { fCurrency, fDate } from '../utils/format';
+import { useConfirm } from '../hooks/useConfirm';
 
 const PAGE_SIZE = 20;
 
 export default function PurchasesPage({ showToast, storeId }) {
   const { user, isAdmin } = useAuth();
-  const [purchases, setPurchases] = useState([]);
+  const { confirm, confirmProps } = useConfirm();
+  const [purchasesData, setPurchasesData] = useState({ rows: [], total: 0, totalAmount: 0 });
   const [products, setProducts] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
   const [modalOpen, setModalOpen] = useState(false);
@@ -15,10 +20,11 @@ export default function PurchasesPage({ showToast, storeId }) {
   const [detailItems, setDetailItems] = useState([]);
   const [exporting, setExporting] = useState(false);
 
-  const [filterMode, setFilterMode] = useState('all');
-  const [filterDate, setFilterDate] = useState(new Date().toISOString().slice(0, 10));
-  const [filterMonth, setFilterMonth] = useState(new Date().toISOString().slice(0, 7));
   const [page, setPage] = useState(0);
+  const [loading, setLoading] = useState(true);
+
+  const { filterMode, setFilterMode, filterDate, setFilterDate, filterMonth, setFilterMonth, getFilters }
+    = useDateFilter(storeId);
 
   const [cart, setCart] = useState([]);
   const [selectedProduct, setSelectedProduct] = useState('');
@@ -27,22 +33,16 @@ export default function PurchasesPage({ showToast, storeId }) {
   const [supplierId, setSupplierId] = useState('');
   const [notes, setNotes] = useState('');
 
-  const getFilters = useCallback(() => {
-    const f = {};
-    if (filterMode === 'day') { f.period = 'day'; f.date = filterDate; }
-    else if (filterMode === 'month') { f.period = 'month'; f.month = filterMonth; }
-    if (storeId) f.store_id = storeId;
-    return f;
-  }, [filterMode, filterDate, filterMonth, storeId]);
-
   const load = useCallback(async () => {
-    const [p, prods, s] = await Promise.all([
-      window.api.purchases.getAll(getFilters()),
+    setLoading(true);
+    const [pd, prods, s] = await Promise.all([
+      window.api.purchases.getPaginated({ ...getFilters(), limit: PAGE_SIZE, offset: page * PAGE_SIZE }),
       window.api.products.getAll(),
       window.api.suppliers.getAll(),
     ]);
-    setPurchases(p); setProducts(prods); setSuppliers(s);
-  }, [getFilters]);
+    setPurchasesData(pd); setProducts(prods); setSuppliers(s);
+    setLoading(false);
+  }, [getFilters, page]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -109,7 +109,7 @@ export default function PurchasesPage({ showToast, storeId }) {
   }
 
   async function handleDelete(id) {
-    if (!confirm('Annuler cet achat ?\n\nLes stocks seront décrémentés.')) return;
+    if (!await confirm('Annuler cet achat ? Les stocks seront décrémentés.')) return;
     await window.api.purchases.delete(id);
     showToast('Achat annulé, stocks décrémentés', 'success'); load();
   }
@@ -124,17 +124,15 @@ export default function PurchasesPage({ showToast, storeId }) {
 
   useEffect(() => { setPage(0); }, [filterMode, filterDate, filterMonth]);
 
-  const f = n => Number(n).toLocaleString('fr-FR');
-  const totalFiltered = purchases.reduce((s, p) => s + p.total, 0);
-  const totalPages = Math.ceil(purchases.length / PAGE_SIZE);
-  const paginated = purchases.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+  const { rows: paginated, total, totalAmount } = purchasesData;
+  const totalPages = Math.ceil(total / PAGE_SIZE);
 
   return (
     <div className="page">
       <div className="page__header">
         <div>
           <h1 className="page__title">Achats / Approvisionnement</h1>
-          <p className="page__sub">{purchases.length} achats — Total : {f(totalFiltered)} F</p>
+          <p className="page__sub">{total} achats — Total : {fCurrency(totalAmount)} F</p>
         </div>
         <div className="page__actions">
           <button className="btn btn--ghost" onClick={handleExportPDF} disabled={exporting}>
@@ -170,15 +168,17 @@ export default function PurchasesPage({ showToast, storeId }) {
               <tr><th>#</th><th>Date</th><th>Fournisseur</th><th>Enregistré par</th><th className="num">Total (F)</th><th></th></tr>
             </thead>
             <tbody>
-              {purchases.length === 0 ? (
+              {loading ? (
+                <tr><td colSpan="6" className="table__loading">Chargement…</td></tr>
+              ) : total === 0 ? (
                 <tr><td colSpan="6" className="table__empty">Aucun achat pour cette période</td></tr>
               ) : paginated.map(p => (
                 <tr key={p.id}>
                   <td className="mono muted">#{p.id}</td>
-                  <td className="mono">{new Date(p.date).toLocaleDateString('fr-FR')}</td>
+                  <td className="mono">{fDate(p.date)}</td>
                   <td className="td-bold">{p.supplier_name || '—'}</td>
                   <td className="muted">{p.created_by_name || '—'}</td>
-                  <td className="num mono td-bold">{f(p.total)}</td>
+                  <td className="num mono td-bold">{fCurrency(p.total)}</td>
                   <td className="td-actions">
                     <button className="btn-sm btn-sm--edit" onClick={() => viewDetail(p)}>Détails</button>
                     {isAdmin && <button className="btn-sm btn-sm--danger" onClick={() => handleDelete(p.id)}>Annuler</button>}
@@ -190,8 +190,9 @@ export default function PurchasesPage({ showToast, storeId }) {
         </div>
       </div>
 
-      <Pagination page={page} totalPages={totalPages} total={purchases.length} pageSize={PAGE_SIZE} onPageChange={setPage} />
+      <Pagination page={page} totalPages={totalPages} total={total} pageSize={PAGE_SIZE} onPageChange={setPage} />
 
+      <ConfirmModal {...confirmProps} />
       {/* Modal nouvel achat */}
       <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title="Nouvel achat" width="700px">
         <div className="sale-form">
@@ -250,9 +251,9 @@ export default function PurchasesPage({ showToast, storeId }) {
                   {cart.map(c => (
                     <tr key={c.product_id}>
                       <td>{c.product_name}</td>
-                      <td className="num mono">{f(c.unit_cost)}</td>
+                      <td className="num mono">{fCurrency(c.unit_cost)}</td>
                       <td className="num mono">{c.quantity}</td>
-                      <td className="num mono td-bold">{f(c.unit_cost * c.quantity)}</td>
+                      <td className="num mono td-bold">{fCurrency(c.unit_cost * c.quantity)}</td>
                       <td><button className="btn-icon btn-icon--danger" onClick={() => removeFromCart(c.product_id)}>✕</button></td>
                     </tr>
                   ))}
@@ -260,7 +261,7 @@ export default function PurchasesPage({ showToast, storeId }) {
               </table>
               <div className="cart__total">
                 <span>Total achat</span>
-                <span className="cart__total-value">{f(cartTotal)} F</span>
+                <span className="cart__total-value">{fCurrency(cartTotal)} F</span>
               </div>
             </div>
           )}
@@ -280,7 +281,7 @@ export default function PurchasesPage({ showToast, storeId }) {
       <Modal isOpen={!!detailModal} onClose={() => setDetailModal(null)} title={detailModal ? `Achat #${detailModal.id}` : ''}>
         {detailModal && (
           <div>
-            <p className="detail-row"><strong>Date :</strong> {new Date(detailModal.date).toLocaleDateString('fr-FR')}</p>
+            <p className="detail-row"><strong>Date :</strong> {fDate(detailModal.date)}</p>
             <p className="detail-row"><strong>Fournisseur :</strong> {detailModal.supplier_name || 'Non renseigné'}</p>
             <p className="detail-row"><strong>Enregistré par :</strong> {detailModal.created_by_name || '—'}</p>
             {detailModal.notes && <p className="detail-row"><strong>Notes :</strong> {detailModal.notes}</p>}
@@ -291,9 +292,9 @@ export default function PurchasesPage({ showToast, storeId }) {
                   {detailItems.map(i => (
                     <tr key={i.id}>
                       <td>{i.product_name}</td>
-                      <td className="num mono">{f(i.unit_cost)}</td>
+                      <td className="num mono">{fCurrency(i.unit_cost)}</td>
                       <td className="num mono">{i.quantity}</td>
-                      <td className="num mono td-bold">{f(i.unit_cost * i.quantity)}</td>
+                      <td className="num mono td-bold">{fCurrency(i.unit_cost * i.quantity)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -301,7 +302,7 @@ export default function PurchasesPage({ showToast, storeId }) {
             </div>
             <div className="cart__total" style={{ marginTop: 12 }}>
               <span>Total</span>
-              <span className="cart__total-value">{f(detailModal.total)} F</span>
+              <span className="cart__total-value">{fCurrency(detailModal.total)} F</span>
             </div>
           </div>
         )}

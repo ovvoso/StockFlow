@@ -1,15 +1,18 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import Modal from '../components/Modal';
+import ConfirmModal from '../components/ConfirmModal';
 import Pagination from '../components/Pagination';
 import { useAuth } from '../context/AuthContext';
 import { useDateFilter } from '../hooks/useDateFilter';
 import { fCurrency, fDate } from '../utils/format';
+import { useConfirm } from '../hooks/useConfirm';
 
 const PAGE_SIZE = 20;
 
 export default function SalesPage({ showToast, storeId }) {
   const { user, isAdmin } = useAuth();
-  const [sales, setSales] = useState([]);
+  const { confirm, confirmProps } = useConfirm();
+  const [salesData, setSalesData] = useState({ rows: [], total: 0, totalAmount: 0, totalDiscounts: 0 });
   const [products, setProducts] = useState([]);
   const [clients, setClients] = useState([]);
   const [modalOpen, setModalOpen] = useState(false);
@@ -37,14 +40,14 @@ export default function SalesPage({ showToast, storeId }) {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const [s, p, c] = await Promise.all([
-      window.api.sales.getAll(getFilters()),
+    const [sd, p, c] = await Promise.all([
+      window.api.sales.getPaginated({ ...getFilters(), limit: PAGE_SIZE, offset: page * PAGE_SIZE }),
       window.api.products.getAll(),
       window.api.clients.getAll(),
     ]);
-    setSales(s); setProducts(p); setClients(c);
+    setSalesData(sd); setProducts(p); setClients(c);
     setLoading(false);
-  }, [getFilters]);
+  }, [getFilters, page]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -118,7 +121,7 @@ export default function SalesPage({ showToast, storeId }) {
   }
 
   async function handleDelete(id) {
-    if (!confirm('Annuler cette vente ? Les stocks seront restaurés.')) return;
+    if (!await confirm('Annuler cette vente ? Les stocks seront restaurés.')) return;
     await window.api.sales.delete(id);
     showToast('Vente annulée, stocks restaurés', 'success'); load();
   }
@@ -151,10 +154,8 @@ export default function SalesPage({ showToast, storeId }) {
 
   useEffect(() => { setPage(0); }, [filterMode, filterDate, filterMonth]);
 
-  const totalFiltered = sales.reduce((s, sale) => s + sale.total, 0);
-  const totalDiscountsFiltered = sales.reduce((s, sale) => s + (sale.discount_amount || 0), 0);
-  const totalPages = Math.ceil(sales.length / PAGE_SIZE);
-  const paginated = sales.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+  const { rows: paginated, total, totalAmount, totalDiscounts } = salesData;
+  const totalPages = Math.ceil(total / PAGE_SIZE);
 
   function discountLabel(sale) {
     if (!sale.discount_type || !sale.discount_amount) return null;
@@ -168,8 +169,8 @@ export default function SalesPage({ showToast, storeId }) {
         <div>
           <h1 className="page__title">Ventes</h1>
           <p className="page__sub">
-            {sales.length} ventes — Total : {fCurrency(totalFiltered)} F
-            {totalDiscountsFiltered > 0 && <span className="muted"> (remises : {fCurrency(totalDiscountsFiltered)} F)</span>}
+            {total} ventes — Total : {fCurrency(totalAmount)} F
+            {totalDiscounts > 0 && <span className="muted"> (remises : {fCurrency(totalDiscounts)} F)</span>}
           </p>
         </div>
         <div className="page__actions">
@@ -206,12 +207,14 @@ export default function SalesPage({ showToast, storeId }) {
               <tr><th>#</th><th>Date</th><th>Client</th><th>Vendeur</th><th className="num">Remise</th><th className="num">Total (F)</th><th></th></tr>
             </thead>
             <tbody>
-              {sales.length === 0 ? (
+              {loading ? (
+                <tr><td colSpan="7" className="table__loading">Chargement…</td></tr>
+              ) : total === 0 ? (
                 <tr><td colSpan="7" className="table__empty">Aucune vente pour cette période</td></tr>
               ) : paginated.map(s => (
                 <tr key={s.id}>
                   <td className="mono muted">#{s.id}</td>
-                  <td className="mono">{new Date(s.date).toLocaleDateString('fr-FR')}</td>
+                  <td className="mono">{fDate(s.date)}</td>
                   <td>{s.client_name || '—'}</td>
                   <td className="muted">{s.created_by_name || '—'}</td>
                   <td className="num">
@@ -232,8 +235,9 @@ export default function SalesPage({ showToast, storeId }) {
         </div>
       </div>
 
-      <Pagination page={page} totalPages={totalPages} total={sales.length} pageSize={PAGE_SIZE} onPageChange={setPage} />
+      <Pagination page={page} totalPages={totalPages} total={total} pageSize={PAGE_SIZE} onPageChange={setPage} />
 
+      <ConfirmModal {...confirmProps} />
       {/* Modal nouvelle vente */}
       <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title="Nouvelle vente" width="720px">
         <div className="sale-form">
@@ -244,25 +248,25 @@ export default function SalesPage({ showToast, storeId }) {
               {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </div>
+          <div className="barcode-scan-row" style={{ marginBottom: 8 }}>
+            <input type="text" placeholder="Scanner un code-barres…" className="barcode-scan-input"
+              onKeyDown={async (e) => {
+                if (e.key === 'Enter' && e.target.value.trim()) {
+                  const bc = e.target.value.trim();
+                  const prod = await window.api.products.getByBarcode(bc);
+                  if (prod) {
+                    if (prod.quantity <= 0) { showToast(`Stock épuisé pour "${prod.name}"`, 'error'); }
+                    else { setSelectedProduct(String(prod.id)); e.target.value = ''; }
+                  } else { showToast(`Code "${bc}" non reconnu`, 'error'); }
+                  e.target.value = '';
+                }
+              }} />
+          </div>
           <div className="sale-form__add">
-            <div className="barcode-scan-row">
-              <input type="text" placeholder="Scanner un code-barres…" className="barcode-scan-input"
-                onKeyDown={async (e) => {
-                  if (e.key === 'Enter' && e.target.value.trim()) {
-                    const bc = e.target.value.trim();
-                    const prod = await window.api.products.getByBarcode(bc);
-                    if (prod) {
-                      if (prod.quantity <= 0) { showToast(`Stock épuisé pour "${prod.name}"`, 'error'); }
-                      else { setSelectedProduct(String(prod.id)); e.target.value = ''; }
-                    } else { showToast(`Code "${bc}" non reconnu`, 'error'); }
-                    e.target.value = '';
-                  }
-                }} />
-            </div>
             <select value={selectedProduct} onChange={e => setSelectedProduct(e.target.value)} className="sale-form__select">
               <option value="">Sélectionner un produit…</option>
               {products.filter(p => p.quantity > 0).map(p => (
-                <option key={p.id} value={p.id}>{p.name}{p.barcode ? ` [${p.barcode}]` : ''} — {f(p.price)} F (stock: {p.quantity})</option>
+                <option key={p.id} value={p.id}>{p.name}{p.barcode ? ` [${p.barcode}]` : ''} — {fCurrency(p.price)} F (stock: {p.quantity})</option>
               ))}
             </select>
             <input type="number" min="1" value={qty} onChange={e => setQty(Math.max(1, Number(e.target.value)))} className="sale-form__qty" />
@@ -373,7 +377,7 @@ export default function SalesPage({ showToast, storeId }) {
       <Modal isOpen={!!detailModal} onClose={() => setDetailModal(null)} title={detailModal ? `Vente #${detailModal.id}` : ''}>
         {detailModal && (
           <div>
-            <p className="detail-row"><strong>Date :</strong> {new Date(detailModal.date).toLocaleDateString('fr-FR')}</p>
+            <p className="detail-row"><strong>Date :</strong> {fDate(detailModal.date)}</p>
             <p className="detail-row"><strong>Client :</strong> {detailModal.client_name || 'Non renseigné'}</p>
             <p className="detail-row"><strong>Vendeur :</strong> {detailModal.created_by_name || '—'}</p>
             {detailModal.discount_amount > 0 && (
@@ -393,7 +397,7 @@ export default function SalesPage({ showToast, storeId }) {
                   {detailItems.map(i => (
                     <tr key={i.id}>
                       <td>{i.product_name}</td>
-                      <td className="num mono">{f(i.unit_price)}</td>
+                      <td className="num mono">{fCurrency(i.unit_price)}</td>
                       <td className="num mono">{i.quantity}</td>
                       <td className="num mono td-bold">{fCurrency(i.unit_price * i.quantity)}</td>
                     </tr>

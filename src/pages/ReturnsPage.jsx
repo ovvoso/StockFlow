@@ -1,21 +1,27 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import Modal from '../components/Modal';
+import ConfirmModal from '../components/ConfirmModal';
 import Pagination from '../components/Pagination';
 import { useAuth } from '../context/AuthContext';
+import { useDateFilter } from '../hooks/useDateFilter';
+import { fCurrency, fDate } from '../utils/format';
+import { useConfirm } from '../hooks/useConfirm';
 
 const PAGE_SIZE = 20;
 
 export default function ReturnsPage({ showToast, storeId }) {
   const { user, isAdmin } = useAuth();
-  const [returns, setReturns] = useState([]);
+  const { confirm, confirmProps } = useConfirm();
+  const [returnsData, setReturnsData] = useState({ rows: [], total: 0, totalAmount: 0 });
   const [detailModal, setDetailModal] = useState(null);
   const [detailItems, setDetailItems] = useState([]);
   const [createModal, setCreateModal] = useState(false);
 
-  const [filterMode, setFilterMode] = useState('all');
-  const [filterDate, setFilterDate] = useState(new Date().toISOString().slice(0, 10));
-  const [filterMonth, setFilterMonth] = useState(new Date().toISOString().slice(0, 7));
   const [page, setPage] = useState(0);
+  const [loading, setLoading] = useState(true);
+
+  const { filterMode, setFilterMode, filterDate, setFilterDate, filterMonth, setFilterMonth, getFilters }
+    = useDateFilter(storeId);
 
   const [saleIdInput, setSaleIdInput] = useState('');
   const [saleData, setSaleData] = useState(null);
@@ -25,17 +31,11 @@ export default function ReturnsPage({ showToast, storeId }) {
   const [reason, setReason] = useState('');
   const [loadingSale, setLoadingSale] = useState(false);
 
-  const getFilters = useCallback(() => {
-    const f = {};
-    if (filterMode === 'day') { f.period = 'day'; f.date = filterDate; }
-    else if (filterMode === 'month') { f.period = 'month'; f.month = filterMonth; }
-    if (storeId) f.store_id = storeId;
-    return f;
-  }, [filterMode, filterDate, filterMonth, storeId]);
-
   const load = useCallback(async () => {
-    setReturns(await window.api.returns.getAll(getFilters()));
-  }, [getFilters]);
+    setLoading(true);
+    setReturnsData(await window.api.returns.getPaginated({ ...getFilters(), limit: PAGE_SIZE, offset: page * PAGE_SIZE }));
+    setLoading(false);
+  }, [getFilters, page]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -131,7 +131,7 @@ export default function ReturnsPage({ showToast, storeId }) {
   }
 
   async function handleDelete(id) {
-    if (!confirm('Annuler ce retour ?\n\nLes stocks seront décrémentés et l\'avoir annulé.')) return;
+    if (!await confirm('Annuler ce retour ? Les stocks seront décrémentés et l\'avoir annulé.')) return;
     const r = await window.api.returns.delete(id);
     if (r.success) { showToast('Retour annulé', 'success'); load(); }
     else showToast(r.error, 'error');
@@ -139,17 +139,15 @@ export default function ReturnsPage({ showToast, storeId }) {
 
   useEffect(() => { setPage(0); }, [filterMode, filterDate, filterMonth]);
 
-  const f = n => Number(n).toLocaleString('fr-FR');
-  const totalFiltered = returns.reduce((s, r) => s + r.total, 0);
-  const totalPages = Math.ceil(returns.length / PAGE_SIZE);
-  const paginated = returns.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+  const { rows: paginated, total, totalAmount } = returnsData;
+  const totalPages = Math.ceil(total / PAGE_SIZE);
 
   return (
     <div className="page">
       <div className="page__header">
         <div>
           <h1 className="page__title">Retours & Avoirs</h1>
-          <p className="page__sub">{returns.length} retours — {f(totalFiltered)} F d'avoirs</p>
+          <p className="page__sub">{total} retours — {fCurrency(totalAmount)} F d'avoirs</p>
         </div>
         <div className="page__actions">
           <button className="btn btn--primary" onClick={() => { resetForm(); setCreateModal(true); }}>
@@ -184,16 +182,18 @@ export default function ReturnsPage({ showToast, storeId }) {
               <tr><th>#</th><th>Date</th><th>Vente réf.</th><th>Client</th><th>Motif</th><th className="num">Avoir (F)</th><th></th></tr>
             </thead>
             <tbody>
-              {returns.length === 0 ? (
+              {loading ? (
+                <tr><td colSpan="7" className="table__loading">Chargement…</td></tr>
+              ) : total === 0 ? (
                 <tr><td colSpan="7" className="table__empty">Aucun retour enregistré</td></tr>
               ) : paginated.map(r => (
                 <tr key={r.id}>
                   <td className="mono muted">#{r.id}</td>
-                  <td className="mono">{new Date(r.created_at).toLocaleDateString('fr-FR')}</td>
+                  <td className="mono">{fDate(r.created_at)}</td>
                   <td><span className="badge badge--neutral">Vente #{r.sale_id}</span></td>
                   <td>{r.client_name || '—'}</td>
                   <td className="muted">{r.reason || '—'}</td>
-                  <td className="num mono td-bold return-amount">{f(r.total)}</td>
+                  <td className="num mono td-bold return-amount">{fCurrency(r.total)}</td>
                   <td className="td-actions">
                     <button className="btn-sm btn-sm--edit" onClick={() => viewDetail(r)}>Détails</button>
                     {isAdmin && <button className="btn-sm btn-sm--danger" onClick={() => handleDelete(r.id)}>Annuler</button>}
@@ -205,8 +205,9 @@ export default function ReturnsPage({ showToast, storeId }) {
         </div>
       </div>
 
-      <Pagination page={page} totalPages={totalPages} total={returns.length} pageSize={PAGE_SIZE} onPageChange={setPage} />
+      <Pagination page={page} totalPages={totalPages} total={total} pageSize={PAGE_SIZE} onPageChange={setPage} />
 
+      <ConfirmModal {...confirmProps} />
       {/* Modal nouveau retour */}
       <Modal isOpen={createModal} onClose={() => setCreateModal(false)} title="Nouveau retour" width="700px">
         <div className="sale-form">
@@ -229,9 +230,9 @@ export default function ReturnsPage({ showToast, storeId }) {
             <div className="return-sale-info">
               <div className="return-sale-info__header">
                 <span className="badge badge--primary">Vente #{saleData.id}</span>
-                <span className="mono">{new Date(saleData.date).toLocaleDateString('fr-FR')}</span>
+                <span className="mono">{fDate(saleData.date)}</span>
                 <span>{saleData.client_name || 'Sans client'}</span>
-                <span className="mono td-bold">{f(saleData.total)} F</span>
+                <span className="mono td-bold">{fCurrency(saleData.total)} F</span>
               </div>
 
               {existingReturns.length > 0 && (
@@ -261,7 +262,7 @@ export default function ReturnsPage({ showToast, storeId }) {
                         {returnItems.map(it => (
                           <tr key={it.product_id}>
                             <td>{it.product_name}</td>
-                            <td className="num mono">{f(it.unit_price)}</td>
+                            <td className="num mono">{fCurrency(it.unit_price)}</td>
                             <td className="num mono">{it.sold_qty}</td>
                             <td className="num mono muted">{it.already_returned || 0}</td>
                             <td className="num">
@@ -271,7 +272,7 @@ export default function ReturnsPage({ showToast, storeId }) {
                                 className="return-qty-input" />
                             </td>
                             <td className="num mono td-bold">
-                              {it.return_qty > 0 ? f(it.unit_price * it.return_qty) : '—'}
+                              {it.return_qty > 0 ? fCurrency(it.unit_price * it.return_qty) : '—'}
                             </td>
                           </tr>
                         ))}
@@ -280,7 +281,7 @@ export default function ReturnsPage({ showToast, storeId }) {
                     {hasItemsToReturn && (
                       <div className="cart__total">
                         <span>Avoir total</span>
-                        <span className="cart__total-value return-amount">{f(returnTotal)} F</span>
+                        <span className="cart__total-value return-amount">{fCurrency(returnTotal)} F</span>
                       </div>
                     )}
                   </div>
@@ -293,7 +294,7 @@ export default function ReturnsPage({ showToast, storeId }) {
 
                   <div className="purchase-info-box">
                     Les stocks seront automatiquement re-crédités pour les articles retournés.
-                    {saleData.client_name && ` Un avoir de ${f(returnTotal)} F sera enregistré pour ${saleData.client_name}.`}
+                    {saleData.client_name && ` Un avoir de ${fCurrency(returnTotal)} F sera enregistré pour ${saleData.client_name}.`}
                   </div>
                 </>
               )}
@@ -316,7 +317,7 @@ export default function ReturnsPage({ showToast, storeId }) {
         title={detailModal ? `Retour #${detailModal.id}` : ''}>
         {detailModal && (
           <div>
-            <p className="detail-row"><strong>Date :</strong> {new Date(detailModal.created_at).toLocaleDateString('fr-FR')}</p>
+            <p className="detail-row"><strong>Date :</strong> {fDate(detailModal.created_at)}</p>
             <p className="detail-row"><strong>Vente d'origine :</strong> #{detailModal.sale_id}</p>
             <p className="detail-row"><strong>Client :</strong> {detailModal.client_name || 'Non renseigné'}</p>
             {detailModal.reason && <p className="detail-row"><strong>Motif :</strong> {detailModal.reason}</p>}
@@ -328,9 +329,9 @@ export default function ReturnsPage({ showToast, storeId }) {
                   {detailItems.map(i => (
                     <tr key={i.id}>
                       <td>{i.product_name}</td>
-                      <td className="num mono">{f(i.unit_price)}</td>
+                      <td className="num mono">{fCurrency(i.unit_price)}</td>
                       <td className="num mono">{i.quantity}</td>
-                      <td className="num mono td-bold return-amount">{f(i.unit_price * i.quantity)}</td>
+                      <td className="num mono td-bold return-amount">{fCurrency(i.unit_price * i.quantity)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -338,7 +339,7 @@ export default function ReturnsPage({ showToast, storeId }) {
             </div>
             <div className="cart__total" style={{ marginTop: 12 }}>
               <span>Avoir total</span>
-              <span className="cart__total-value return-amount">{f(detailModal.total)} F</span>
+              <span className="cart__total-value return-amount">{fCurrency(detailModal.total)} F</span>
             </div>
           </div>
         )}

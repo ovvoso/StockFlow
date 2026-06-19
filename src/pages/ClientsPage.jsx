@@ -1,21 +1,30 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Modal from '../components/Modal';
+import ConfirmModal from '../components/ConfirmModal';
 import Pagination from '../components/Pagination';
 import { useAuth } from '../context/AuthContext';
+import { fDate } from '../utils/format';
+import { useConfirm } from '../hooks/useConfirm';
 
 const PAGE_SIZE = 20;
 
 export default function ClientsPage({ showToast }) {
   const { isAdmin } = useAuth();
+  const { confirm, confirmProps } = useConfirm();
   const [clients, setClients] = useState([]);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
+  const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState({ name: '', phone: '' });
   const [exporting, setExporting] = useState(false);
 
-  const load = useCallback(async () => { setClients(await window.api.clients.getAll()); }, []);
+  const load = useCallback(async () => {
+    setLoading(true);
+    setClients(await window.api.clients.getAll());
+    setLoading(false);
+  }, []);
   useEffect(() => { load(); }, [load]);
 
   function openCreate() { setEditing(null); setForm({ name: '', phone: '' }); setModalOpen(true); }
@@ -24,14 +33,23 @@ export default function ClientsPage({ showToast }) {
   async function handleSubmit(e) {
     e.preventDefault();
     if (!form.name.trim()) { showToast('Le nom est requis', 'error'); return; }
-    if (editing) { await window.api.clients.update(editing.id, form); showToast('Client modifié', 'success'); }
-    else { await window.api.clients.create(form); showToast('Client ajouté', 'success'); }
+    if (editing) {
+      const r = await window.api.clients.update(editing.id, form);
+      if (!r.success) { showToast(r.error || 'Erreur lors de la modification', 'error'); return; }
+      showToast('Client modifié', 'success');
+    } else {
+      const r = await window.api.clients.create(form);
+      if (!r.success) { showToast(r.error || 'Erreur lors de la création', 'error'); return; }
+      showToast('Client ajouté', 'success');
+    }
     setModalOpen(false); load();
   }
 
   async function handleDelete(id) {
-    if (!confirm('Supprimer ce client ?')) return;
-    await window.api.clients.delete(id); showToast('Client supprimé', 'success'); load();
+    if (!await confirm('Supprimer ce client ?')) return;
+    const r = await window.api.clients.delete(id);
+    if (!r.success) { showToast(r.error || 'Erreur lors de la suppression', 'error'); return; }
+    showToast('Client supprimé', 'success'); load();
   }
 
   async function handleExportPDF() {
@@ -79,13 +97,15 @@ export default function ClientsPage({ showToast }) {
           <table className="table">
             <thead><tr><th>Nom</th><th>Téléphone</th><th>Ajouté le</th><th></th></tr></thead>
             <tbody>
-              {filtered.length === 0 ? (
+              {loading ? (
+                <tr><td colSpan="4" className="table__loading">Chargement…</td></tr>
+              ) : filtered.length === 0 ? (
                 <tr><td colSpan="4" className="table__empty">Aucun client trouvé</td></tr>
               ) : paginated.map(c => (
                 <tr key={c.id}>
                   <td className="td-bold">{c.name}</td>
                   <td className="mono">{c.phone || '—'}</td>
-                  <td className="mono muted">{new Date(c.created_at).toLocaleDateString('fr-FR')}</td>
+                  <td className="mono muted">{fDate(c.created_at)}</td>
                   <td className="td-actions">
                     <button className="btn-sm btn-sm--edit" onClick={() => openEdit(c)}>Modifier</button>
                     {isAdmin && <button className="btn-sm btn-sm--danger" onClick={() => handleDelete(c.id)}>Supprimer</button>}
@@ -99,6 +119,7 @@ export default function ClientsPage({ showToast }) {
 
       <Pagination page={page} totalPages={totalPages} total={filtered.length} pageSize={PAGE_SIZE} onPageChange={setPage} />
 
+      <ConfirmModal {...confirmProps} />
       <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Modifier le client' : 'Nouveau client'}>
         <form onSubmit={handleSubmit} className="modal-form">
           <div className="form-group"><label>Nom *</label>

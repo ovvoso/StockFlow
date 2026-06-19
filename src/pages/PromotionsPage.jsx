@@ -1,13 +1,17 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Modal from '../components/Modal';
+import ConfirmModal from '../components/ConfirmModal';
 import Pagination from '../components/Pagination';
 import { useAuth } from '../context/AuthContext';
+import { fCurrency, fDate } from '../utils/format';
+import { useConfirm } from '../hooks/useConfirm';
 
 const EMPTY = { name: '', type: 'percent', value: 0, scope: 'all', product_id: '', category_id: '', start_date: '', end_date: '' };
 const PAGE_SIZE = 20;
 
 export default function PromotionsPage({ showToast }) {
   const { isAdmin } = useAuth();
+  const { confirm, confirmProps } = useConfirm();
   const [promotions, setPromotions] = useState([]);
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -15,14 +19,17 @@ export default function PromotionsPage({ showToast }) {
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState({ ...EMPTY });
   const [page, setPage] = useState(0);
+  const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
+    setLoading(true);
     const [pr, p, c] = await Promise.all([
       window.api.promotions.getAll(),
       window.api.products.getAll(),
       window.api.categories.getAll(),
     ]);
     setPromotions(pr); setProducts(p); setCategories(c);
+    setLoading(false);
   }, []);
 
   useEffect(() => { load(); }, [load]);
@@ -76,7 +83,7 @@ export default function PromotionsPage({ showToast }) {
   }
 
   async function handleDelete(id) {
-    if (!confirm('Supprimer cette promotion ?')) return;
+    if (!await confirm('Supprimer cette promotion ?')) return;
     await window.api.promotions.delete(id);
     showToast('Promotion supprimée', 'success'); load();
   }
@@ -111,9 +118,8 @@ export default function PromotionsPage({ showToast }) {
   // Preview
   let previewText = '';
   if (form.type === 'percent' && form.value > 0) previewText = `-${form.value}% sur le prix`;
-  else if (form.type === 'fixed' && form.value > 0) previewText = `-${Number(form.value).toLocaleString('fr-FR')} F sur le prix`;
+  else if (form.type === 'fixed' && form.value > 0) previewText = `-${fCurrency(form.value)} F sur le prix`;
 
-  const f = n => Number(n).toLocaleString('fr-FR');
   const activeCount = promotions.filter(isActive).length;
 
   useEffect(() => { setPage(0); }, [promotions]);
@@ -147,14 +153,16 @@ export default function PromotionsPage({ showToast }) {
               </tr>
             </thead>
             <tbody>
-              {promotions.length === 0 ? (
+              {loading ? (
+                <tr><td colSpan="6" className="table__loading">Chargement…</td></tr>
+              ) : promotions.length === 0 ? (
                 <tr><td colSpan="6" className="table__empty">Aucune promotion créée</td></tr>
               ) : paginated.map(p => (
                 <tr key={p.id} className={!isActive(p) ? 'row--muted' : ''}>
                   <td className="td-bold">{p.name}</td>
                   <td>
                     <span className="promo-value">
-                      {p.type === 'percent' ? `-${p.value}%` : `-${f(p.value)} F`}
+                      {p.type === 'percent' ? `-${p.value}%` : `-${fCurrency(p.value)} F`}
                     </span>
                   </td>
                   <td>
@@ -176,9 +184,9 @@ export default function PromotionsPage({ showToast }) {
                   <td className="mono" style={{ fontSize: 13 }}>
                     {p.start_date || p.end_date ? (
                       <span>
-                        {p.start_date ? new Date(p.start_date).toLocaleDateString('fr-FR') : '…'}
+                        {p.start_date ? fDate(p.start_date) : '…'}
                         {' → '}
-                        {p.end_date ? new Date(p.end_date).toLocaleDateString('fr-FR') : '…'}
+                        {p.end_date ? fDate(p.end_date) : '…'}
                       </span>
                     ) : <span className="muted">Permanente</span>}
                   </td>
@@ -203,6 +211,7 @@ export default function PromotionsPage({ showToast }) {
 
       <Pagination page={page} totalPages={totalPages} total={promotions.length} pageSize={PAGE_SIZE} onPageChange={setPage} />
 
+      <ConfirmModal {...confirmProps} />
       <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)}
         title={editing ? 'Modifier la promotion' : 'Nouvelle promotion'} width="560px">
         <form onSubmit={handleSubmit} className="modal-form">
@@ -244,7 +253,7 @@ export default function PromotionsPage({ showToast }) {
               <select name="product_id" value={form.product_id} onChange={onChange}>
                 <option value="">Sélectionner…</option>
                 {products.map(p => (
-                  <option key={p.id} value={p.id}>{p.name} — {f(p.price)} F</option>
+                  <option key={p.id} value={p.id}>{p.name} — {fCurrency(p.price)} F</option>
                 ))}
               </select>
             </div>

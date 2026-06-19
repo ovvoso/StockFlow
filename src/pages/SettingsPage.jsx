@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import ConfirmModal from '../components/ConfirmModal';
+import { useConfirm } from '../hooks/useConfirm';
 
 export default function SettingsPage({ showToast, stores, reloadStores }) {
+  const { confirm, confirmProps } = useConfirm();
   // ── Store info ──────────────────────────────────────────────
   const [form, setForm] = useState({
     store_name: '', store_address: '', store_phone: '', store_thanks: '',
@@ -76,7 +79,7 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
   }
 
   async function handleRestoreFile() {
-    if (!confirm('Restaurer depuis un fichier ?\n\nUne sauvegarde automatique de l\'état actuel sera créée avant la restauration.\n\nL\'application utilisera les données du fichier sélectionné.')) return;
+    if (!await confirm('Restaurer depuis un fichier ? Une sauvegarde automatique sera créée avant la restauration.')) return;
     setRestoring(true);
     const r = await window.api.backup.restore();
     if (r.success) {
@@ -89,7 +92,7 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
   }
 
   async function handleRestoreAutoBackup(backupPath, name) {
-    if (!confirm(`Restaurer la sauvegarde "${name}" ?\n\nL'état actuel sera sauvegardé automatiquement avant la restauration.`)) return;
+    if (!await confirm(`Restaurer la sauvegarde "${name}" ? L'état actuel sera sauvegardé avant la restauration.`)) return;
     setRestoring(true);
     const r = await window.api.backup.restoreAuto(backupPath);
     if (r.success) {
@@ -102,7 +105,7 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
   }
 
   async function handleDeleteBackup(backupPath, name) {
-    if (!confirm(`Supprimer la sauvegarde "${name}" ?\n\nCette action est irréversible.`)) return;
+    if (!await confirm(`Supprimer la sauvegarde "${name}" ? Cette action est irréversible.`)) return;
     const r = await window.api.backup.delete(backupPath);
     if (r.success) {
       showToast('Sauvegarde supprimée', 'success');
@@ -273,7 +276,7 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
                     )}
                     {!s.is_default && (
                       <button className="btn-sm btn-sm--danger" onClick={async () => {
-                        if (!confirm(`Supprimer "${s.name}" ?\n\nLes transactions seront réassignées à la boutique par défaut.`)) return;
+                        if (!await confirm(`Supprimer "${s.name}" ? Les transactions seront réassignées à la boutique par défaut.`)) return;
                         const r = await window.api.stores.delete(s.id);
                         if (r.success) { showToast('Boutique supprimée', 'success'); reloadStores && reloadStores(); }
                         else showToast(r.error, 'error');
@@ -381,6 +384,7 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
           </div>
         </div>
       </div>
+      <ConfirmModal {...confirmProps} />
     </div>
   );
 }

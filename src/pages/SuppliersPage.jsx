@@ -1,22 +1,29 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Modal from '../components/Modal';
+import ConfirmModal from '../components/ConfirmModal';
 import Pagination from '../components/Pagination';
 import { useAuth } from '../context/AuthContext';
+import { fCurrency } from '../utils/format';
+import { useConfirm } from '../hooks/useConfirm';
 
 const EMPTY = { name: '', phone: '', email: '', address: '', notes: '' };
 const PAGE_SIZE = 20;
 
 export default function SuppliersPage({ showToast }) {
   const { isAdmin } = useAuth();
+  const { confirm, confirmProps } = useConfirm();
   const [suppliers, setSuppliers] = useState([]);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
+  const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState({ ...EMPTY });
 
   const load = useCallback(async () => {
+    setLoading(true);
     setSuppliers(await window.api.suppliers.getAll());
+    setLoading(false);
   }, []);
 
   useEffect(() => { load(); }, [load]);
@@ -32,7 +39,8 @@ export default function SuppliersPage({ showToast }) {
     e.preventDefault();
     if (!form.name.trim()) { showToast('Le nom est requis', 'error'); return; }
     if (editing) {
-      await window.api.suppliers.update(editing.id, form);
+      const r = await window.api.suppliers.update(editing.id, form);
+      if (!r.success) { showToast(r.error || 'Erreur lors de la modification', 'error'); return; }
       showToast('Fournisseur modifié', 'success');
     } else {
       const r = await window.api.suppliers.create(form);
@@ -43,8 +51,9 @@ export default function SuppliersPage({ showToast }) {
   }
 
   async function handleDelete(id) {
-    if (!confirm('Supprimer ce fournisseur ?')) return;
-    await window.api.suppliers.delete(id);
+    if (!await confirm('Supprimer ce fournisseur ?')) return;
+    const r = await window.api.suppliers.delete(id);
+    if (!r.success) { showToast(r.error || 'Erreur lors de la suppression', 'error'); return; }
     showToast('Fournisseur supprimé', 'success'); load();
   }
 
@@ -66,7 +75,6 @@ export default function SuppliersPage({ showToast }) {
   const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
   const paginated = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
 
-  const f = n => Number(n).toLocaleString('fr-FR');
 
   return (
     <div className="page">
@@ -100,7 +108,9 @@ export default function SuppliersPage({ showToast }) {
               </tr>
             </thead>
             <tbody>
-              {filtered.length === 0 ? (
+              {loading ? (
+                <tr><td colSpan="7" className="table__loading">Chargement…</td></tr>
+              ) : filtered.length === 0 ? (
                 <tr><td colSpan="7" className="table__empty">Aucun fournisseur trouvé</td></tr>
               ) : paginated.map(s => (
                 <tr key={s.id}>
@@ -109,7 +119,7 @@ export default function SuppliersPage({ showToast }) {
                   <td>{s.email || '—'}</td>
                   <td className="muted">{s.address || '—'}</td>
                   <td className="num mono">{s.purchase_count}</td>
-                  <td className="num mono td-bold">{f(s.total_spent)} F</td>
+                  <td className="num mono td-bold">{fCurrency(s.total_spent)} F</td>
                   <td className="td-actions">
                     <button className="btn-sm btn-sm--edit" onClick={() => openEdit(s)}>Modifier</button>
                     {isAdmin && (
@@ -125,6 +135,7 @@ export default function SuppliersPage({ showToast }) {
 
       <Pagination page={page} totalPages={totalPages} total={filtered.length} pageSize={PAGE_SIZE} onPageChange={setPage} />
 
+      <ConfirmModal {...confirmProps} />
       <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)}
         title={editing ? 'Modifier le fournisseur' : 'Nouveau fournisseur'} width="560px">
         <form onSubmit={handleSubmit} className="modal-form">

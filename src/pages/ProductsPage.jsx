@@ -1,7 +1,10 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Modal from '../components/Modal';
+import ConfirmModal from '../components/ConfirmModal';
 import Pagination from '../components/Pagination';
 import { useAuth } from '../context/AuthContext';
+import { fCurrency } from '../utils/format';
+import { useConfirm } from '../hooks/useConfirm';
 
 const EMPTY = { name: '', price: 0, cost_price: 0, quantity: 0, alert_threshold: 5, category_id: '', barcode: '' };
 const CAT_COLORS = ['#e8a838','#42a5f5','#3dd68c','#ef5350','#f0b429','#e040fb','#26c6da','#ff7043','#ab47bc','#66bb6a'];
@@ -18,6 +21,7 @@ function generateBarcode() {
 
 export default function ProductsPage({ showToast }) {
   const { isAdmin } = useAuth();
+  const { confirm, confirmProps } = useConfirm();
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [search, setSearch] = useState('');
@@ -29,6 +33,7 @@ export default function ProductsPage({ showToast }) {
   const [exporting, setExporting] = useState(false);
   const [selectedForLabels, setSelectedForLabels] = useState([]);
   const [page, setPage] = useState(0);
+  const [loading, setLoading] = useState(true);
   const PAGE_SIZE = 20;
 
   // Category form
@@ -40,13 +45,15 @@ export default function ProductsPage({ showToast }) {
   const [scanTimeout, setScanTimeout] = useState(null);
 
   const load = useCallback(async () => {
+    setLoading(true);
     const [p, c] = await Promise.all([
-      window.api.products.getAll(),
+      window.api.products.getFiltered({ search, category_id: filterCat }),
       window.api.categories.getAll(),
     ]);
     setProducts(p);
     setCategories(c);
-  }, []);
+    setLoading(false);
+  }, [search, filterCat]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -119,7 +126,7 @@ export default function ProductsPage({ showToast }) {
   }
 
   async function handleDelete(id) {
-    if (!confirm('Supprimer ce produit ?')) return;
+    if (!await confirm('Supprimer ce produit ?')) return;
     await window.api.products.delete(id);
     showToast('Produit supprimé', 'success');
     load();
@@ -136,7 +143,7 @@ export default function ProductsPage({ showToast }) {
   async function handlePrintLabels() {
     const ids = selectedForLabels.length > 0
       ? selectedForLabels
-      : products.filter(p => p.barcode).map(p => p.id);
+      : products.filter(p => p.barcode).map(p => p.id); // products is already server-filtered
     if (ids.length === 0) { showToast('Aucun produit avec code-barres', 'error'); return; }
     setExporting(true);
     const r = await window.api.pdf.barcodeLabels(ids);
@@ -186,39 +193,25 @@ export default function ProductsPage({ showToast }) {
   }
 
   async function handleCatDelete(id, name) {
-    if (!confirm(`Supprimer la catégorie "${name}" ?\n\nLes produits de cette catégorie seront marqués comme "Non classé".`)) return;
+    if (!await confirm(`Supprimer la catégorie "${name}" ? Les produits seront marqués comme "Non classé".`)) return;
     await window.api.categories.delete(id);
     showToast('Catégorie supprimée', 'success');
     if (filterCat === String(id)) setFilterCat('all');
     load();
   }
 
-  // ── Filtering ─────────────────────────────────────────────
-  const filtered = useMemo(() =>
-    products.filter(p => {
-      const term = search.toLowerCase();
-      const matchSearch = p.name.toLowerCase().includes(term) || (p.barcode || '').includes(search);
-      const matchCat = filterCat === 'all'
-        || (filterCat === 'none' && !p.category_id)
-        || String(p.category_id) === filterCat;
-      return matchSearch && matchCat;
-    }),
-    [products, search, filterCat]
-  );
-
   useEffect(() => { setPage(0); }, [search, filterCat]);
 
-  const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
-  const paginated = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+  const totalPages = Math.ceil(products.length / PAGE_SIZE);
+  const paginated = products.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
 
-  const f = n => Number(n).toLocaleString('fr-FR');
 
   return (
     <div className="page">
       <div className="page__header">
         <div>
           <h1 className="page__title">Produits</h1>
-          <p className="page__sub">{filtered.length} produit{filtered.length !== 1 ? 's' : ''} — {categories.length} catégories</p>
+          <p className="page__sub">{products.length} produit{products.length !== 1 ? 's' : ''} — {categories.length} catégories</p>
         </div>
         <div className="page__actions">
           {isAdmin && <button className="btn btn--ghost" onClick={openCatCreate}>+ Catégorie</button>}
@@ -271,7 +264,9 @@ export default function ProductsPage({ showToast }) {
               </tr>
             </thead>
             <tbody>
-              {filtered.length === 0 ? (
+              {loading ? (
+                <tr><td colSpan="9" className="table__loading">Chargement…</td></tr>
+              ) : products.length === 0 ? (
                 <tr><td colSpan="9" className="table__empty">Aucun produit trouvé</td></tr>
               ) : paginated.map(p => {
                 const margin = p.cost_price > 0 ? ((p.price - p.cost_price) / p.price * 100) : null;
@@ -294,7 +289,7 @@ export default function ProductsPage({ showToast }) {
                       </span>
                     ) : <span className="muted">—</span>}
                   </td>
-                  <td className="num mono">{f(p.price)}</td>
+                  <td className="num mono">{fCurrency(p.price)}</td>
                   <td className="num">
                     {margin !== null ? (
                       <span className={`margin-badge ${margin >= 20 ? 'margin--good' : margin >= 10 ? 'margin--ok' : 'margin--low'}`}>
@@ -316,7 +311,7 @@ export default function ProductsPage({ showToast }) {
             </tbody>
           </table>
         </div>
-        <Pagination page={page} totalPages={totalPages} total={filtered.length} pageSize={PAGE_SIZE} onPageChange={setPage} />
+        <Pagination page={page} totalPages={totalPages} total={products.length} pageSize={PAGE_SIZE} onPageChange={setPage} />
         {selectedForLabels.length > 0 && (
           <div className="labels-bar">
             <span>{selectedForLabels.length} sélectionné(s)</span>
@@ -330,6 +325,7 @@ export default function ProductsPage({ showToast }) {
         )}
       </div>
 
+      <ConfirmModal {...confirmProps} />
       {/* Product modal */}
       <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)}
         title={editing ? 'Modifier le produit' : 'Nouveau produit'}>

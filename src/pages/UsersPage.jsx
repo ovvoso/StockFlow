@@ -1,9 +1,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import Modal from '../components/Modal';
+import ConfirmModal from '../components/ConfirmModal';
 import { useAuth } from '../context/AuthContext';
+import { useConfirm } from '../hooks/useConfirm';
 
 export default function UsersPage({ showToast }) {
   const { isSuperAdmin } = useAuth();
+  const { confirm, confirmProps } = useConfirm();
   const [users, setUsers] = useState([]);
   const [modalOpen, setModalOpen] = useState(false);
   const [pwModal, setPwModal] = useState(null);
@@ -30,7 +33,7 @@ export default function UsersPage({ showToast }) {
 
   async function handleDelete(u) {
     if (u.role === 'superadmin') { showToast('Impossible', 'error'); return; }
-    if (!confirm(`Supprimer "${u.username}" ?`)) return;
+    if (!await confirm(`Supprimer "${u.username}" ?`)) return;
     await window.api.auth.deleteUser(u.id); showToast('Supprimé', 'success'); load();
   }
 
@@ -114,6 +117,7 @@ export default function UsersPage({ showToast }) {
         </form>
       </Modal>
 
+      <ConfirmModal {...confirmProps} />
       {/* Modal changer mot de passe */}
       <Modal isOpen={!!pwModal} onClose={() => setPwModal(null)} title={pwModal ? `Mot de passe — ${pwModal.username}` : ''}>
         <form onSubmit={handleChangePw} className="modal-form">

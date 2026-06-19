@@ -1,0 +1,117 @@
+const { getDb, save, queryAll, queryOne, run, lastId } = require('./db');
+
+function getSales({ period, date, month, store_id } = {}) {
+  const where = [], params = [];
+  if (period === 'day' && date) { where.push("date(s.date) = ?"); params.push(date); }
+  else if (period === 'month' && month) { where.push("strftime('%Y-%m', s.date) = ?"); params.push(month); }
+  if (store_id) { where.push("s.store_id = ?"); params.push(store_id); }
+  const whereClause = where.length ? 'WHERE ' + where.join(' AND ') : '';
+  return queryAll(`
+    SELECT s.*, c.name as client_name, u.username as created_by_name, st.name as store_name
+    FROM sales s
+    LEFT JOIN clients c ON s.client_id = c.id
+    LEFT JOIN users u ON s.created_by = u.id
+    LEFT JOIN stores st ON s.store_id = st.id
+    ${whereClause}
+    ORDER BY s.date DESC
+  `, params);
+}
+
+function getSaleById(id) {
+  return queryOne(`
+    SELECT s.*, c.name as client_name, u.username as created_by_name, st.name as store_name
+    FROM sales s
+    LEFT JOIN clients c ON s.client_id = c.id
+    LEFT JOIN users u ON s.created_by = u.id
+    LEFT JOIN stores st ON s.store_id = st.id
+    WHERE s.id = ?
+  `, [id]);
+}
+
+function getSaleItems(saleId) {
+  return queryAll(`
+    SELECT si.*, p.name as product_name
+    FROM sale_items si JOIN products p ON si.product_id = p.id
+    WHERE si.sale_id = ?
+  `, [saleId]);
+}
+
+function createSale({ client_id, items, created_by, discount_type, discount_value, store_id }) {
+  const db = getDb();
+  for (const item of items) {
+    const p = queryOne('SELECT * FROM products WHERE id = ?', [item.product_id]);
+    if (!p) return { success: false, error: `Produit ID ${item.product_id} introuvable` };
+    if (p.quantity < item.quantity)
+      return { success: false, error: `Stock insuffisant pour "${p.name}" (dispo: ${p.quantity})` };
+  }
+
+  let subtotal = 0;
+  const enriched = items.map(item => {
+    const p = queryOne('SELECT * FROM products WHERE id = ?', [item.product_id]);
+    subtotal += p.price * item.quantity;
+    return { ...item, unit_price: p.price };
+  });
+
+  let discountAmount = 0;
+  const dType = discount_type || null;
+  const dValue = Number(discount_value) || 0;
+  if (dType === 'percent' && dValue > 0 && dValue <= 100) {
+    discountAmount = Math.round(subtotal * dValue / 100);
+  } else if (dType === 'fixed' && dValue > 0) {
+    discountAmount = Math.min(dValue, subtotal);
+  }
+  const total = subtotal - discountAmount;
+
+  db.run(
+    'INSERT INTO sales (client_id, subtotal, discount_type, discount_value, discount_amount, total, created_by, store_id) VALUES (?,?,?,?,?,?,?,?)',
+    [client_id || null, subtotal, dType, dValue, discountAmount, total, created_by || null, store_id || null]
+  );
+  const saleId = lastId();
+
+  for (const item of enriched) {
+    db.run('INSERT INTO sale_items (sale_id, product_id, quantity, unit_price) VALUES (?,?,?,?)',
+      [saleId, item.product_id, item.quantity, item.unit_price]);
+    db.run("UPDATE products SET quantity = quantity - ?, updated_at = datetime('now') WHERE id = ?",
+      [item.quantity, item.product_id]);
+  }
+  save();
+  return { success: true, id: saleId, total, subtotal, discountAmount };
+}
+
+function deleteSale(id) {
+  const items = queryAll('SELECT * FROM sale_items WHERE sale_id = ?', [id]);
+  const db = getDb();
+  for (const item of items) {
+    db.run('UPDATE products SET quantity = quantity + ? WHERE id = ?', [item.quantity, item.product_id]);
+  }
+  run('DELETE FROM sale_items WHERE sale_id = ?', [id]);
+  run('DELETE FROM sales WHERE id = ?', [id]);
+  return { success: true };
+}
+
+function getSalesPaginated({ period, date, month, store_id, limit = 20, offset = 0 } = {}) {
+  const where = [], params = [];
+  if (period === 'day' && date) { where.push("date(s.date) = ?"); params.push(date); }
+  else if (period === 'month' && month) { where.push("strftime('%Y-%m', s.date) = ?"); params.push(month); }
+  if (store_id) { where.push("s.store_id = ?"); params.push(store_id); }
+  const whereClause = where.length ? 'WHERE ' + where.join(' AND ') : '';
+  const countRow = queryOne(
+    `SELECT COUNT(*) as total, COALESCE(SUM(s.total),0) as totalAmount, COALESCE(SUM(s.discount_amount),0) as totalDiscounts FROM sales s ${whereClause}`,
+    params
+  );
+  const rows = queryAll(`
+    SELECT s.*, c.name as client_name, u.username as created_by_name, st.name as store_name
+    FROM sales s
+    LEFT JOIN clients c ON s.client_id = c.id
+    LEFT JOIN users u ON s.created_by = u.id
+    LEFT JOIN stores st ON s.store_id = st.id
+    ${whereClause} ORDER BY s.date DESC LIMIT ? OFFSET ?
+  `, [...params, limit, offset]);
+  return { rows, total: countRow?.total || 0, totalAmount: countRow?.totalAmount || 0, totalDiscounts: countRow?.totalDiscounts || 0 };
+}
+
+function getSalesForExport({ period, date, month, store_id } = {}) {
+  return getSales({ period, date, month, store_id }).map(s => ({ ...s, items: getSaleItems(s.id) }));
+}
+
+module.exports = { getSales, getSaleById, getSalesPaginated, getSaleItems, createSale, deleteSale, getSalesForExport };

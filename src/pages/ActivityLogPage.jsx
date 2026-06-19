@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import ConfirmModal from '../components/ConfirmModal';
 import { useAuth } from '../context/AuthContext';
+import { useConfirm } from '../hooks/useConfirm';
 
 const CATEGORIES = [
   { value: 'all',      label: 'Tout',          icon: '◈' },
@@ -30,6 +32,7 @@ function getCatIcon(cat) {
 
 export default function ActivityLogPage({ showToast }) {
   const { isSuperAdmin } = useAuth();
+  const { confirm, confirmProps } = useConfirm();
   const [logs, setLogs] = useState([]);
   const [total, setTotal] = useState(0);
   const [stats, setStats] = useState(null);
@@ -67,12 +70,7 @@ export default function ActivityLogPage({ showToast }) {
   useEffect(() => { setPage(0); }, [filterCat, search, filterDate]);
 
   async function handleClear() {
-    const choice = confirm(
-      'Purger le journal d\'activité ?\n\n' +
-      'Option 1 : Cliquez OK pour supprimer les entrées de plus de 30 jours\n' +
-      '(Pour tout supprimer, utilisez le code développeur)'
-    );
-    if (!choice) return;
+    if (!await confirm('Purger le journal d\'activité ? Les entrées de plus de 30 jours seront supprimées.')) return;
     const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
     const r = await window.api.activity.clear(thirtyDaysAgo);
     if (r.success) {
@@ -197,6 +195,7 @@ export default function ActivityLogPage({ showToast }) {
             onClick={() => setPage(p => p + 1)}>Suivant →</button>
         </div>
       )}
+      <ConfirmModal {...confirmProps} />
     </div>
   );
 }
