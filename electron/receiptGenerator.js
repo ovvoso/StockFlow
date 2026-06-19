@@ -1,0 +1,198 @@
+// ============================================================
+//  StockFlow — Générateur de Tickets de Caisse
+//  Format: 80mm thermique (302px @ 96dpi)
+//  Modes: impression directe + export PDF
+// ============================================================
+const { BrowserWindow, dialog } = require('electron');
+const fs = require('fs');
+
+const TICKET_WIDTH = 302; // 80mm en pixels @ 96dpi
+
+function fmt(n) {
+  return Number(n).toLocaleString('fr-FR');
+}
+
+function fmtDate(d) {
+  const dt = new Date(d);
+  return dt.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })
+    + ' ' + dt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+}
+
+// ── Construction du HTML ticket ──────────────────────────────
+function buildReceiptHTML(sale, items, storeInfo) {
+  const store = {
+    name: storeInfo?.store_name || 'StockFlow',
+    address: storeInfo?.store_address || '',
+    phone: storeInfo?.store_phone || '',
+    thanks: storeInfo?.store_thanks || 'Merci de votre visite !',
+  };
+
+  const itemsHTML = items.map(it => {
+    const lineTotal = it.unit_price * it.quantity;
+    return `
+      <div class="item">
+        <div class="item-name">${it.product_name}</div>
+        <div class="item-detail">
+          <span>${it.quantity} x ${fmt(it.unit_price)}</span>
+          <span class="item-total">${fmt(lineTotal)}</span>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  const totalItems = items.reduce((s, it) => s + it.quantity, 0);
+
+  return `<!DOCTYPE html>
+<html><head><meta charset="UTF-8"/>
+<style>
+  @page { size: 80mm auto; margin: 0; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Courier New', 'Consolas', monospace;
+    font-size: 12px;
+    width: ${TICKET_WIDTH}px;
+    color: #000;
+    background: #fff;
+    padding: 12px 10px;
+    line-height: 1.4;
+  }
+  .center { text-align: center; }
+  .bold { font-weight: bold; }
+  .store-name { font-size: 18px; font-weight: bold; letter-spacing: 1px; margin-bottom: 2px; }
+  .store-info { font-size: 10px; color: #444; margin-bottom: 2px; }
+  .divider { border: none; border-top: 1px dashed #999; margin: 8px 0; }
+  .divider-thick { border: none; border-top: 2px solid #000; margin: 8px 0; }
+  .receipt-meta { font-size: 11px; }
+  .receipt-meta div { display: flex; justify-content: space-between; margin-bottom: 1px; }
+  .item { margin-bottom: 6px; }
+  .item-name { font-size: 12px; font-weight: bold; }
+  .item-detail { display: flex; justify-content: space-between; font-size: 11px; color: #333; }
+  .item-total { font-weight: bold; }
+  .total-section { margin-top: 4px; }
+  .total-row { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 2px; }
+  .total-row.grand { font-size: 16px; font-weight: bold; border-top: 2px solid #000; padding-top: 6px; margin-top: 4px; }
+  .footer { font-size: 10px; color: #666; margin-top: 6px; }
+  .thanks { font-size: 13px; font-weight: bold; margin-top: 10px; }
+  .barcode { font-family: 'Libre Barcode 39', monospace; font-size: 32px; letter-spacing: 2px; margin-top: 6px; }
+  .cut-line { border: none; border-top: 1px dashed #ccc; margin-top: 16px; }
+</style>
+</head><body>
+
+  <!-- En-tête boutique -->
+  <div class="center">
+    <div class="store-name">${store.name}</div>
+    ${store.address ? `<div class="store-info">${store.address}</div>` : ''}
+    ${store.phone ? `<div class="store-info">Tél: ${store.phone}</div>` : ''}
+  </div>
+
+  <hr class="divider-thick"/>
+
+  <!-- Infos transaction -->
+  <div class="receipt-meta">
+    <div><span>Reçu N°</span><span class="bold">${String(sale.id).padStart(6, '0')}</span></div>
+    <div><span>Date</span><span>${fmtDate(sale.date)}</span></div>
+    ${sale.client_name ? `<div><span>Client</span><span>${sale.client_name}</span></div>` : ''}
+    ${sale.created_by_name ? `<div><span>Vendeur</span><span>${sale.created_by_name}</span></div>` : ''}
+  </div>
+
+  <hr class="divider"/>
+
+  <!-- Articles -->
+  ${itemsHTML}
+
+  <hr class="divider"/>
+
+  <!-- Totaux -->
+  <div class="total-section">
+    <div class="total-row">
+      <span>Articles</span>
+      <span>${totalItems}</span>
+    </div>
+    <div class="total-row grand">
+      <span>TOTAL</span>
+      <span>${fmt(sale.total)} F</span>
+    </div>
+  </div>
+
+  <hr class="divider"/>
+
+  <!-- Pied de page -->
+  <div class="center footer">
+    <div class="thanks">${store.thanks}</div>
+    <div style="margin-top:6px;">Conservez ce reçu comme preuve d'achat</div>
+    <div style="margin-top:2px;">${new Date().toLocaleDateString('fr-FR')}</div>
+  </div>
+
+  <hr class="cut-line"/>
+
+</body></html>`;
+}
+
+// ── Impression directe (imprimante thermique ou standard) ────
+async function printReceipt(sale, items, storeInfo) {
+  const html = buildReceiptHTML(sale, items, storeInfo);
+
+  const win = new BrowserWindow({
+    show: false,
+    width: TICKET_WIDTH + 40,
+    height: 800,
+    webPreferences: { nodeIntegration: false, contextIsolation: true },
+  });
+
+  await win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+  await new Promise(r => setTimeout(r, 400));
+
+  return new Promise((resolve) => {
+    win.webContents.print(
+      {
+        silent: false,       // Montre le dialogue d'impression
+        printBackground: true,
+        pageSize: { width: 80000, height: 297000 }, // 80mm x auto (en microns)
+        margins: { marginType: 'none' },
+      },
+      (success, failureReason) => {
+        win.close();
+        if (success) {
+          resolve({ success: true });
+        } else {
+          resolve({ success: false, error: failureReason || 'Impression annulée' });
+        }
+      }
+    );
+  });
+}
+
+// ── Export PDF du ticket ──────────────────────────────────────
+async function exportReceiptPDF(sale, items, storeInfo) {
+  const html = buildReceiptHTML(sale, items, storeInfo);
+
+  const win = new BrowserWindow({
+    show: false,
+    width: TICKET_WIDTH + 40,
+    height: 800,
+    webPreferences: { nodeIntegration: false, contextIsolation: true },
+  });
+
+  await win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+  await new Promise(r => setTimeout(r, 400));
+
+  const pdfBuffer = await win.webContents.printToPDF({
+    printBackground: true,
+    pageSize: { width: 80, height: 200 }, // mm
+    margins: { top: 0, bottom: 0, left: 0, right: 0 },
+  });
+
+  win.close();
+
+  const { filePath } = await dialog.showSaveDialog({
+    title: 'Enregistrer le reçu',
+    defaultPath: `Recu_${String(sale.id).padStart(6, '0')}.pdf`,
+    filters: [{ name: 'PDF', extensions: ['pdf'] }],
+  });
+
+  if (!filePath) return { success: false, error: 'Annulé' };
+  fs.writeFileSync(filePath, pdfBuffer);
+  return { success: true, path: filePath };
+}
+
+module.exports = { buildReceiptHTML, printReceipt, exportReceiptPDF };

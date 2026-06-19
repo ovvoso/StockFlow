@@ -1,0 +1,113 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
+import NotificationPanel from './NotificationPanel';
+
+const NAV = [
+  { id: 'pos',        label: 'Mode Caisse',     icon: '▣', min: 'user', accent: true },
+  { id: 'dashboard',  label: 'Dashboard',       icon: '⬡', min: 'user' },
+  { id: 'products',   label: 'Produits',        icon: '⬢', min: 'user' },
+  { id: 'sales',      label: 'Ventes',          icon: '◇', min: 'user' },
+  { id: 'promotions', label: 'Promotions',      icon: '★', min: 'admin' },
+  { id: 'purchases',  label: 'Achats',          icon: '▽', min: 'user' },
+  { id: 'returns',    label: 'Retours',         icon: '↩', min: 'user' },
+  { id: 'clients',    label: 'Clients',         icon: '○', min: 'user' },
+  { id: 'suppliers',  label: 'Fournisseurs',    icon: '□', min: 'user' },
+  { id: 'activity',   label: 'Journal',          icon: '▤', min: 'admin' },
+  { id: 'users',      label: 'Utilisateurs',    icon: '◎', min: 'admin' },
+  { id: 'settings',   label: 'Paramètres',      icon: '⚙', min: 'admin' },
+];
+
+const ROLE_LEVEL = { user: 1, admin: 2, superadmin: 3 };
+
+export default function Sidebar({ currentPage, onNavigate, stores, currentStoreId, onStoreChange }) {
+  const { user, logout, isSuperAdmin, isAdmin } = useAuth();
+  const { theme, toggleTheme } = useTheme();
+  const level = ROLE_LEVEL[user?.role] || 0;
+  const items = NAV.filter(n => level >= ROLE_LEVEL[n.min]);
+
+  const roleBadge = isSuperAdmin ? 'Super Admin' : isAdmin ? 'Admin' : 'Utilisateur';
+  const roleClass = isSuperAdmin ? 'role--super' : isAdmin ? 'role--admin' : 'role--user';
+
+  // Notifications
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifCount, setNotifCount] = useState(0);
+
+  const updateCount = useCallback(async () => {
+    try {
+      const result = await window.api.notifications.getAll({ unreadOnly: true, limit: 1 });
+      setNotifCount(result.unreadCount || 0);
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    updateCount();
+    const interval = setInterval(updateCount, 30000);
+    return () => clearInterval(interval);
+  }, [updateCount]);
+
+  return (
+    <aside className="sidebar">
+      <div className="sidebar__brand">
+        <span className="sidebar__logo">◈</span>
+        <span className="sidebar__title">StockFlow</span>
+        <button
+          className={`sidebar__notif-btn ${notifCount > 0 ? 'sidebar__notif-btn--active' : ''}`}
+          onClick={() => setNotifOpen(!notifOpen)}
+          title="Notifications"
+        >
+          ◆
+          {notifCount > 0 && <span className="sidebar__notif-badge">{notifCount > 99 ? '99+' : notifCount}</span>}
+        </button>
+      </div>
+
+      <NotificationPanel
+        isOpen={notifOpen}
+        onClose={() => setNotifOpen(false)}
+        onCountChange={setNotifCount}
+      />
+
+      {/* Sélecteur de boutique */}
+      {stores && stores.length > 0 && (
+        <div className="sidebar__store-select">
+          <select
+            value={currentStoreId || ''}
+            onChange={e => onStoreChange && onStoreChange(e.target.value ? Number(e.target.value) : null)}
+            className="store-selector"
+          >
+            {isAdmin && <option value="">Toutes les boutiques</option>}
+            {stores.map(s => (
+              <option key={s.id} value={s.id}>
+                {s.name}{s.is_default ? ' ●' : ''}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      <nav className="sidebar__nav">
+        {items.map(n => (
+          <button key={n.id}
+            className={`sidebar__link ${currentPage === n.id ? 'sidebar__link--active' : ''} ${n.accent ? 'sidebar__link--pos' : ''}`}
+            onClick={() => onNavigate(n.id)}>
+            <span className="sidebar__link-icon">{n.icon}</span>
+            <span>{n.label}</span>
+          </button>
+        ))}
+      </nav>
+      <div className="sidebar__footer">
+        <button className="sidebar__theme-btn" onClick={toggleTheme}>
+          {theme === 'dark' ? '☀' : '☾'}
+          <span>{theme === 'dark' ? 'Mode clair' : 'Mode sombre'}</span>
+        </button>
+        <div className="sidebar__user">
+          <div className="sidebar__user-info">
+            <span className="sidebar__user-name">{user?.username}</span>
+            <span className={`sidebar__user-role ${roleClass}`}>{roleBadge}</span>
+          </div>
+          <button className="sidebar__logout" onClick={logout} title="Déconnexion">⏻</button>
+        </div>
+      </div>
+    </aside>
+  );
+}
