@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import AppLogo from '../components/AppLogo';
+import { money, currencySymbol } from '../utils/money';
 
 export default function POSPage({ showToast, storeId, onExit }) {
   const { user } = useAuth();
@@ -217,11 +218,11 @@ export default function POSPage({ showToast, storeId, onExit }) {
         <div className="pos-success">
           <div className="pos-success__icon">✓</div>
           <h2 className="pos-success__title">Vente enregistrée</h2>
-          <p className="pos-success__sub">Vente #{lastSaleId} — {f(lastSaleTotal)} F</p>
+          <p className="pos-success__sub">Vente #{lastSaleId} — {money(lastSaleTotal)}</p>
           {lastChange !== null && lastChange >= 0 && (
             <div className="pos-success__change-row">
               <span>Monnaie rendue</span>
-              <span className="pos-success__change-value">{f(lastChange)} F</span>
+              <span className="pos-success__change-value">{money(lastChange)}</span>
             </div>
           )}
           <div className="pos-success__actions">
@@ -297,7 +298,7 @@ export default function POSPage({ showToast, storeId, onExit }) {
                 <button key={p.id} className={`pos-product-card ${inCart ? 'pos-product-card--in-cart' : ''}`}
                   onClick={() => addProductToCart(p)}>
                   <div className="pos-product-card__name">{p.name}</div>
-                  <div className="pos-product-card__price">{f(p.price)} F</div>
+                  <div className="pos-product-card__price">{money(p.price)}</div>
                   <div className="pos-product-card__stock">Stock: {p.quantity}</div>
                   {p.category_name && (
                     <div className="pos-product-card__cat"
@@ -350,7 +351,7 @@ export default function POSPage({ showToast, storeId, onExit }) {
                       {c.has_promo && c.original_price !== c.unit_price && (
                         <span className="price-original">{f(c.original_price)}</span>
                       )}
-                      {f(c.unit_price)} F
+                      {money(c.unit_price)}
                     </div>
                   </div>
                   <div className="pos-cart-item__controls">
@@ -359,7 +360,7 @@ export default function POSPage({ showToast, storeId, onExit }) {
                     <button className="pos-qty-btn" onClick={() => updateCartQty(c.product_id, c.quantity + 1)}>+</button>
                   </div>
                   <div className="pos-cart-item__total">
-                    {f(c.unit_price * c.quantity)} F
+                    {money(c.unit_price * c.quantity)}
                   </div>
                   <button className="pos-cart-item__remove" onClick={() => removeFromCart(c.product_id)}>✕</button>
                 </div>
@@ -372,24 +373,24 @@ export default function POSPage({ showToast, storeId, onExit }) {
             {promoSavings > 0 && (
               <div className="pos-cart__savings">
                 <span>★ Économies</span>
-                <span>-{f(promoSavings)} F</span>
+                <span>-{money(promoSavings)}</span>
               </div>
             )}
             {tva.enabled && tva.rate > 0 && cart.length > 0 && (
               <div className="pos-tva-breakdown">
                 <div className="pos-tva-row">
                   <span>Sous-total HT</span>
-                  <span>{f(subtotalHT)} F</span>
+                  <span>{money(subtotalHT)}</span>
                 </div>
                 <div className="pos-tva-row">
                   <span>TVA {tva.rate}%</span>
-                  <span>{f(tvaAmount)} F</span>
+                  <span>{money(tvaAmount)}</span>
                 </div>
               </div>
             )}
             <div className="pos-cart__total">
               <span>TOTAL TTC</span>
-              <span className="pos-cart__total-value">{f(subtotal)} F</span>
+              <span className="pos-cart__total-value">{money(subtotal)}</span>
             </div>
 
             {/* ── Rendu de monnaie ── */}
@@ -429,7 +430,7 @@ export default function POSPage({ showToast, storeId, onExit }) {
                   <span className="pos-change__label">
                     {change >= 0 ? 'Monnaie à rendre' : 'Insuffisant — manque'}
                   </span>
-                  <span className="pos-change__value">{f(Math.abs(change))} F</span>
+                  <span className="pos-change__value">{money(Math.abs(change))}</span>
                 </div>
               )}
             </div>
@@ -439,7 +440,7 @@ export default function POSPage({ showToast, storeId, onExit }) {
               onClick={handlePayment}
               disabled={cart.length === 0 || processing}
             >
-              {processing ? 'Traitement…' : `Encaisser ${f(subtotal)} F (F4)`}
+              {processing ? 'Traitement…' : `Encaisser ${money(subtotal)} (F4)`}
             </button>
           </div>
         </div>

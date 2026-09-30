@@ -64,6 +64,16 @@ _Avoid_: caissier, employé, opérateur
 Conditions générales d'utilisation de StockFlow, acceptées une fois par installation puis à nouveau quand leur version change.
 _Avoid_: conditions d'utilisation, contrat de licence, EULA
 
+### Entreprise
+
 **Profil entreprise**:
-Identité de la boutique (nom, coordonnées, logo, devise) reprise sur les reçus et documents.
-_Avoid_: paramètres société, infos boutique
+Identité unique de l'entité commerciale qui utilise StockFlow : raison sociale, logo, identifiants légaux, devise et message des reçus.
+_Avoid_: infos boutique, paramètres société, magasin
+
+**Boutique**:
+Point de vente de l'entreprise, avec son propre nom, adresse et téléphone ; une entreprise peut en avoir plusieurs, la première étant la Boutique principale.
+_Avoid_: magasin, succursale, point de vente, store
+
+**Devise**:
+Monnaie dans laquelle tous les montants de l'entreprise sont exprimés ; choisie à l'installation, elle ne change plus dès la première vente.
+_Avoid_: monnaie, currency

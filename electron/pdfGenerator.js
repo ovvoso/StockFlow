@@ -6,6 +6,8 @@ const { BrowserWindow, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
+const { formatMoney } = require('../shared/currency');
+
 function formatNum(n) {
   return Number(n).toLocaleString('fr-FR');
 }
@@ -43,12 +45,23 @@ function baseCSS() {
   `;
 }
 
+// Contexte du document en cours : Profil entreprise (nom, logo, devise).
+let company = {};
+function setContext(ctx) { company = ctx?.company || {}; }
+function money(n) { return formatMoney(n, company.currency); }
+function esc(v) {
+  return String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+
 function header(title, subtitle) {
   const now = new Date();
+  const brand = company.name
+    ? `<h1 style="display:flex;align-items:center;gap:10px;">${company.logo ? `<img src="${company.logo}" alt="" style="max-height:40px;max-width:120px;"/>` : ''}${esc(company.name)}</h1>`
+    : '<h1>Stock<span>Flow</span></h1>';
   return `
     <div class="header">
       <div>
-        <h1>◈ Stock<span>Flow</span></h1>
+        ${brand}
         <div class="subtitle">${title}</div>
       </div>
       <div class="meta">
@@ -60,7 +73,7 @@ function header(title, subtitle) {
 }
 
 function footer() {
-  return '<div class="footer">StockFlow — Système de gestion de stock</div>';
+  return `<div class="footer">${company.name ? `${esc(company.name)} — ` : ''}Généré avec StockFlow</div>`;
 }
 
 // ── PRODUITS (groupés par catégorie, avec marge) ─────────────
@@ -104,8 +117,8 @@ function buildProductsPDF(products) {
     ${header('Rapport des produits', `${products.length} produits — ${catCount} catégories`)}
     <div class="stats">
       <div class="stat-box"><div class="val">${products.length}</div><div class="lbl">Produits</div></div>
-      <div class="stat-box"><div class="val">${formatNum(totalValue)} F</div><div class="lbl">Valeur vente</div></div>
-      <div class="stat-box"><div class="val">${formatNum(totalCostValue)} F</div><div class="lbl">Valeur coût</div></div>
+      <div class="stat-box"><div class="val">${money(totalValue)}</div><div class="lbl">Valeur vente</div></div>
+      <div class="stat-box"><div class="val">${money(totalCostValue)}</div><div class="lbl">Valeur coût</div></div>
       <div class="stat-box"><div class="val">${avgMargin}%</div><div class="lbl">Marge moyenne</div></div>
       <div class="stat-box"><div class="val ${lowStock > 0 ? 'warning' : ''}">${lowStock}</div><div class="lbl">Stock faible</div></div>
     </div>
@@ -149,8 +162,8 @@ function buildSalesPDF(sales, periodLabel, tva) {
     const hasDiscount = sale.discount_amount > 0;
     const discountInfo = hasDiscount
       ? (sale.discount_type === 'percent'
-        ? `Remise ${sale.discount_value}% (-${formatNum(sale.discount_amount)} F)`
-        : `Remise -${formatNum(sale.discount_amount)} F`)
+        ? `Remise ${sale.discount_value}% (-${money(sale.discount_amount)})`
+        : `Remise -${money(sale.discount_amount)}`)
       : '';
 
     let saleTva = 0;
@@ -174,21 +187,21 @@ function buildSalesPDF(sales, periodLabel, tva) {
         <tbody>
           ${(sale.items || []).map(it => `<tr>
             <td>${it.product_name}${it.tax_mode === 'exempt' ? ' <em style="color:#888;font-size:9px;">(exonéré)</em>' : ''}</td>
-            <td class="num">${formatNum(it.unit_price)} F</td>
+            <td class="num">${money(it.unit_price)}</td>
             <td class="num">${it.quantity}</td>
-            <td class="num">${formatNum(it.unit_price * it.quantity)} F</td>
+            <td class="num">${money(it.unit_price * it.quantity)}</td>
           </tr>`).join('')}
         </tbody>
       </table>
       ${hasDiscount ? `
-        <div class="sale-subtotal">Sous-total : ${formatNum(sale.subtotal || (sale.total + sale.discount_amount))} F</div>
+        <div class="sale-subtotal">Sous-total : ${money(sale.subtotal || (sale.total + sale.discount_amount))}</div>
         <div class="sale-discount">${discountInfo}</div>
       ` : ''}
       ${tvaEnabled ? `
-        <div class="sale-subtotal">Total HT : ${formatNum(Math.round(sale.total - saleTva))} F</div>
-        <div class="sale-subtotal">TVA ${tva.rate}% : ${formatNum(Math.round(saleTva))} F</div>
+        <div class="sale-subtotal">Total HT : ${money(Math.round(sale.total - saleTva))}</div>
+        <div class="sale-subtotal">TVA ${tva.rate}% : ${money(Math.round(saleTva))}</div>
       ` : ''}
-      <div class="sale-total">Total TTC : ${formatNum(sale.total)} F</div>
+      <div class="sale-total">Total TTC : ${money(sale.total)}</div>
     </div>
   `}).join('');
 
@@ -199,10 +212,10 @@ function buildSalesPDF(sales, periodLabel, tva) {
     ${header('Rapport des ventes', periodLabel || 'Toutes les ventes')}
     <div class="stats">
       <div class="stat-box"><div class="val">${sales.length}</div><div class="lbl">Ventes</div></div>
-      <div class="stat-box"><div class="val">${formatNum(totalRevenue)} F</div><div class="lbl">Chiffre d'affaires TTC</div></div>
-      ${tvaEnabled ? `<div class="stat-box"><div class="val">${formatNum(Math.round(totalRevenue - totalTvaAll))} F</div><div class="lbl">Total HT</div></div>` : ''}
-      ${tvaEnabled ? `<div class="stat-box"><div class="val">${formatNum(Math.round(totalTvaAll))} F</div><div class="lbl">TVA ${tva.rate}% collectée</div></div>` : ''}
-      ${totalDiscounts > 0 ? `<div class="stat-box"><div class="val warning">${formatNum(totalDiscounts)} F</div><div class="lbl">Remises accordées</div></div>` : ''}
+      <div class="stat-box"><div class="val">${money(totalRevenue)}</div><div class="lbl">Chiffre d'affaires TTC</div></div>
+      ${tvaEnabled ? `<div class="stat-box"><div class="val">${money(Math.round(totalRevenue - totalTvaAll))}</div><div class="lbl">Total HT</div></div>` : ''}
+      ${tvaEnabled ? `<div class="stat-box"><div class="val">${money(Math.round(totalTvaAll))}</div><div class="lbl">TVA ${tva.rate}% collectée</div></div>` : ''}
+      ${totalDiscounts > 0 ? `<div class="stat-box"><div class="val warning">${money(totalDiscounts)}</div><div class="lbl">Remises accordées</div></div>` : ''}
     </div>
     ${salesHTML || '<p>Aucune vente pour cette période.</p>'}
     ${footer()}
@@ -224,13 +237,13 @@ function buildPurchasesPDF(purchases, periodLabel) {
         <tbody>
           ${(purchase.items || []).map(it => `<tr>
             <td>${it.product_name}</td>
-            <td class="num">${formatNum(it.unit_cost)} F</td>
+            <td class="num">${money(it.unit_cost)}</td>
             <td class="num">${it.quantity}</td>
-            <td class="num">${formatNum(it.unit_cost * it.quantity)} F</td>
+            <td class="num">${money(it.unit_cost * it.quantity)}</td>
           </tr>`).join('')}
         </tbody>
       </table>
-      <div class="sale-total">Total : ${formatNum(purchase.total)} F</div>
+      <div class="sale-total">Total : ${money(purchase.total)}</div>
       ${purchase.notes ? `<div style="padding:6px 12px;font-size:10px;color:#666;background:#f8f9fb;">Note : ${purchase.notes}</div>` : ''}
     </div>
   `).join('');
@@ -239,7 +252,7 @@ function buildPurchasesPDF(purchases, periodLabel) {
     ${header('Rapport des achats', periodLabel || 'Tous les achats')}
     <div class="stats">
       <div class="stat-box"><div class="val">${purchases.length}</div><div class="lbl">Achats</div></div>
-      <div class="stat-box"><div class="val">${formatNum(totalCost)} F</div><div class="lbl">Coût total</div></div>
+      <div class="stat-box"><div class="val">${money(totalCost)}</div><div class="lbl">Coût total</div></div>
     </div>
     ${purchasesHTML || '<p>Aucun achat pour cette période.</p>'}
     ${footer()}
@@ -287,7 +300,7 @@ function buildBarcodeLabelsPDF(products) {
       <div class="label-name">${p.name}</div>
       <svg class="label-barcode" id="bc-${p.id}"></svg>
       <div class="label-code">${p.barcode}</div>
-      <div class="label-price">${formatNum(p.price)} F</div>
+      <div class="label-price">${money(p.price)}</div>
     </div>
   `).join('');
 
@@ -326,4 +339,4 @@ function buildBarcodeLabelsPDF(products) {
   </body></html>`;
 }
 
-module.exports = { buildProductsPDF, buildClientsPDF, buildSalesPDF, buildPurchasesPDF, buildBarcodeLabelsPDF, generatePDF };
+module.exports = { setContext, buildProductsPDF, buildClientsPDF, buildSalesPDF, buildPurchasesPDF, buildBarcodeLabelsPDF, generatePDF };

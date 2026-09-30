@@ -4,6 +4,7 @@ import {
   PieChart, Pie, Cell, Legend,
 } from 'recharts';
 import StatCard from '../components/StatCard';
+import { money, currencySymbol } from '../utils/money';
 
 // Palette de secours pour les catégories sans couleur définie
 const CHART_PALETTE = [
@@ -80,19 +81,19 @@ export default function DashboardPage({ showToast, storeId, stores }) {
       {/* ── Stat cards ─────────────────────────────────────────── */}
       <div className="stats-grid stats-grid--6">
         <StatCard icon="📦" label="Produits"      value={f(d.totalProducts)} />
-        <StatCard icon="🛒" label="Ventes"        value={f(d.totalSales)}    subtitle={`${f(d.revenue)} F`} />
-        <StatCard icon="▽"  label="Achats"        value={f(d.totalPurchases)} subtitle={`${f(d.totalPurchasesCost)} F`} />
+        <StatCard icon="🛒" label="Ventes"        value={f(d.totalSales)}    subtitle={`${money(d.revenue)}`} />
+        <StatCard icon="▽"  label="Achats"        value={f(d.totalPurchases)} subtitle={`${money(d.totalPurchasesCost)}`} />
         <StatCard icon="💰" label="Bénéfice brut"
-          value={`${f(d.revenue - d.totalCostSold)} F`}
+          value={`${money(d.revenue - d.totalCostSold)}`}
           subtitle={d.revenue > 0 ? `Marge : ${((d.revenue - d.totalCostSold) / d.revenue * 100).toFixed(1)}%` : ''}
           accent />
-        <StatCard icon="📅" label="Ventes du jour" value={f(d.todaySales.count)} subtitle={`${f(d.todaySales.total)} F`} />
+        <StatCard icon="📅" label="Ventes du jour" value={f(d.todaySales.count)} subtitle={`${money(d.todaySales.total)}`} />
         <StatCard icon="👥" label="Clients"        value={f(d.totalClients)} />
         {d.totalDiscounts > 0 && (
-          <StatCard icon="🏷️" label="Remises" value={`${f(d.totalDiscounts)} F`} />
+          <StatCard icon="🏷️" label="Remises" value={`${money(d.totalDiscounts)}`} />
         )}
         {d.totalReturns > 0 && (
-          <StatCard icon="↩" label="Retours" value={f(d.totalReturns)} subtitle={`${f(d.totalReturnsCost)} F avoirs`} />
+          <StatCard icon="↩" label="Retours" value={f(d.totalReturns)} subtitle={`${money(d.totalReturnsCost)} avoirs`} />
         )}
         {d.activePromotions > 0 && (
           <StatCard icon="★" label="Promotions" value={f(d.activePromotions)} subtitle="actives" />
@@ -120,7 +121,7 @@ export default function DashboardPage({ showToast, storeId, stores }) {
                 />
                 <YAxis hide />
                 <Tooltip
-                  formatter={v => [f(v) + ' F', 'Total']}
+                  formatter={v => [money(v), 'Total']}
                   labelFormatter={fmtDayLong}
                   contentStyle={tooltipStyle}
                   labelStyle={{ color: text3Color, marginBottom: 4 }}
@@ -139,13 +140,13 @@ export default function DashboardPage({ showToast, storeId, stores }) {
           <div className="month-comparison">
             <div className="month-col">
               <div className="month-col__label">Ce mois</div>
-              <div className="month-col__value">{f(d.monthSales.total)} F</div>
+              <div className="month-col__value">{money(d.monthSales.total)}</div>
               <div className="month-col__count">{f(d.monthSales.count)} vente{d.monthSales.count > 1 ? 's' : ''}</div>
             </div>
             <div className="month-col__sep">VS</div>
             <div className="month-col month-col--prev">
               <div className="month-col__label">Mois dernier</div>
-              <div className="month-col__value">{f(prevTotal)} F</div>
+              <div className="month-col__value">{money(prevTotal)}</div>
               <div className="month-col__count">{f(d.prevMonthSales.count)} vente{d.prevMonthSales.count > 1 ? 's' : ''}</div>
             </div>
           </div>
@@ -185,7 +186,7 @@ export default function DashboardPage({ showToast, storeId, stores }) {
                   ))}
                 </Pie>
                 <Tooltip
-                  formatter={(v, name) => [f(v) + ' F', name]}
+                  formatter={(v, name) => [money(v), name]}
                   contentStyle={tooltipStyle}
                   itemStyle={{ color: 'var(--text-1)' }}
                 />
@@ -212,7 +213,7 @@ export default function DashboardPage({ showToast, storeId, stores }) {
                     <th style={{ width: 28 }}>#</th>
                     <th>Produit</th>
                     <th className="num">Qté</th>
-                    <th className="num">CA (F)</th>
+                    <th className="num">CA ({currencySymbol()})</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -248,7 +249,7 @@ export default function DashboardPage({ showToast, storeId, stores }) {
                   </div>
                   <div className="cat-stat-row__values">
                     <span className="mono">{f(c.total_stock)} unités</span>
-                    <span className="mono td-bold">{f(c.total_value)} F</span>
+                    <span className="mono td-bold">{money(c.total_value)}</span>
                   </div>
                 </div>
               ))}
@@ -326,7 +327,7 @@ export default function DashboardPage({ showToast, storeId, stores }) {
                     <tr key={s.id}>
                       <td className="mono">{new Date(s.date).toLocaleDateString('fr-FR')}</td>
                       <td>{s.client_name || '—'}</td>
-                      <td className="num mono">{f(s.total)} F</td>
+                      <td className="num mono">{money(s.total)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -349,7 +350,7 @@ export default function DashboardPage({ showToast, storeId, stores }) {
                     <tr key={p.id}>
                       <td className="mono">{new Date(p.date).toLocaleDateString('fr-FR')}</td>
                       <td>{p.supplier_name || '—'}</td>
-                      <td className="num mono">{f(p.total)} F</td>
+                      <td className="num mono">{money(p.total)}</td>
                     </tr>
                   ))}
                 </tbody>

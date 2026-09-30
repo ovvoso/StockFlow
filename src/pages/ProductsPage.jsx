@@ -5,6 +5,7 @@ import Pagination from '../components/Pagination';
 import { useAuth } from '../context/AuthContext';
 import { fCurrency } from '../utils/format';
 import { useConfirm } from '../hooks/useConfirm';
+import { money, currencySymbol } from '../utils/money';
 
 const EMPTY = { name: '', price: 0, cost_price: 0, quantity: 0, alert_threshold: 5, category_id: '', barcode: '', tax_mode: 'ttc' };
 const CAT_COLORS = ['#e8a838','#42a5f5','#3dd68c','#ef5350','#f0b429','#e040fb','#26c6da','#ff7043','#ab47bc','#66bb6a'];
@@ -356,9 +357,9 @@ export default function ProductsPage({ showToast }) {
             </select>
           </div>
           <div className="form-row">
-            <div className="form-group"><label>Prix de vente (F)</label>
+            <div className="form-group"><label>Prix de vente ({currencySymbol()})</label>
               <input name="price" type="number" min="0" value={form.price} onChange={onChange} /></div>
-            <div className="form-group"><label>Prix d'achat (F)</label>
+            <div className="form-group"><label>Prix d'achat ({currencySymbol()})</label>
               <input name="cost_price" type="number" min="0" value={form.cost_price} onChange={onChange} /></div>
           </div>
           <div className="form-row">
@@ -379,7 +380,7 @@ export default function ProductsPage({ showToast }) {
             <div className="margin-preview">
               <span>Marge unitaire :</span>
               <strong className={form.price - form.cost_price > 0 ? 'margin--good' : 'margin--low'}>
-                {Number(form.price - form.cost_price).toLocaleString('fr-FR')} F
+                {money(form.price - form.cost_price)}
                 ({((form.price - form.cost_price) / form.price * 100).toFixed(1)}%)
               </strong>
             </div>

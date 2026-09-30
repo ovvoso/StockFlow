@@ -6,6 +6,15 @@ contextBridge.exposeInMainWorld('api', {
     importFile:      () => ipcRenderer.invoke('license:importFile'),
     resetForTesting: () => ipcRenderer.invoke('license:resetForTesting'),
   },
+  company: {
+    get:             () => ipcRenderer.invoke('company:get'),
+    needsProfile:    () => ipcRenderer.invoke('company:needsProfile'),
+    save:            (d) => ipcRenderer.invoke('company:save', d),
+    setup:           (d) => ipcRenderer.invoke('company:setup', d),
+    pickLogo:        () => ipcRenderer.invoke('company:pickLogo'),
+    removeLogo:      () => ipcRenderer.invoke('company:removeLogo'),
+    resetForTesting: () => ipcRenderer.invoke('company:resetForTesting'),
+  },
   setup: {
     needsSetup: () => ipcRenderer.invoke('setup:needsSetup'),
     createSuperAdmin: (u, p) => ipcRenderer.invoke('setup:createSuperAdmin', u, p),
@@ -101,10 +110,6 @@ contextBridge.exposeInMainWorld('api', {
   receipt: {
     print: (saleId) => ipcRenderer.invoke('receipt:print', saleId),
     pdf:   (saleId) => ipcRenderer.invoke('receipt:pdf', saleId),
-  },
-  store: {
-    getInfo: () => ipcRenderer.invoke('store:getInfo'),
-    setInfo: (info) => ipcRenderer.invoke('store:setInfo', info),
   },
   backup: {
     info:         () => ipcRenderer.invoke('backup:info'),

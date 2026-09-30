@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { useDateFilter } from '../hooks/useDateFilter';
 import { fCurrency, fDate } from '../utils/format';
 import { useConfirm } from '../hooks/useConfirm';
+import { money, currencySymbol } from '../utils/money';
 
 const PAGE_SIZE = 20;
 
@@ -96,7 +97,7 @@ export default function PurchasesPage({ showToast, storeId }) {
       store_id: storeId || null,
     });
     if (r.success) {
-      showToast(`Achat enregistré — ${Number(r.total).toLocaleString('fr-FR')} F — Stocks mis à jour`, 'success');
+      showToast(`Achat enregistré — ${money(r.total)} — Stocks mis à jour`, 'success');
       setCart([]); setSupplierId(''); setNotes(''); setModalOpen(false); load();
     } else {
       showToast(r.error, 'error');
@@ -132,7 +133,7 @@ export default function PurchasesPage({ showToast, storeId }) {
       <div className="page__header">
         <div>
           <h1 className="page__title">Achats / Approvisionnement</h1>
-          <p className="page__sub">{total} achats — Total : {fCurrency(totalAmount)} F</p>
+          <p className="page__sub">{total} achats — Total : {money(totalAmount)}</p>
         </div>
         <div className="page__actions">
           <button className="btn btn--ghost" onClick={handleExportPDF} disabled={exporting}>
@@ -165,7 +166,7 @@ export default function PurchasesPage({ showToast, storeId }) {
         <div className="table-wrap">
           <table className="table">
             <thead>
-              <tr><th>#</th><th>Date</th><th>Fournisseur</th><th>Enregistré par</th><th className="num">Total (F)</th><th></th></tr>
+              <tr><th>#</th><th>Date</th><th>Fournisseur</th><th>Enregistré par</th><th className="num">Total ({currencySymbol()})</th><th></th></tr>
             </thead>
             <tbody>
               {loading ? (
@@ -235,7 +236,7 @@ export default function PurchasesPage({ showToast, storeId }) {
               <input type="number" min="1" value={qty} onChange={e => setQty(Math.max(1, Number(e.target.value)))} />
             </div>
             <div className="purchase-add__field">
-              <small>Coût unit. (F)</small>
+              <small>Coût unit. ({currencySymbol()})</small>
               <input type="number" min="0" value={unitCost} onChange={e => setUnitCost(Math.max(0, Number(e.target.value)))} />
             </div>
             <button className="btn btn--primary" onClick={addToCart} type="button">+</button>
@@ -261,7 +262,7 @@ export default function PurchasesPage({ showToast, storeId }) {
               </table>
               <div className="cart__total">
                 <span>Total achat</span>
-                <span className="cart__total-value">{fCurrency(cartTotal)} F</span>
+                <span className="cart__total-value">{money(cartTotal)}</span>
               </div>
             </div>
           )}
@@ -302,7 +303,7 @@ export default function PurchasesPage({ showToast, storeId }) {
             </div>
             <div className="cart__total" style={{ marginTop: 12 }}>
               <span>Total</span>
-              <span className="cart__total-value">{fCurrency(detailModal.total)} F</span>
+              <span className="cart__total-value">{money(detailModal.total)}</span>
             </div>
           </div>
         )}

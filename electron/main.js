@@ -11,6 +11,12 @@ const { createGuardedIpc } = require('./license/ipcGuard');
 const isDev = !app.isPackaged;
 let mainWindow = null;
 
+// Développement : instance isolée (base, licence, réglages) dans un autre dossier,
+// pour tester l'installation sans toucher aux données habituelles.
+if (isDev && process.env.STOCKFLOW_USER_DATA) {
+  app.setPath('userData', process.env.STOCKFLOW_USER_DATA);
+}
+
 // Identité Windows (regroupement + icône dans la barre des tâches). Doit
 // correspondre à l'appId défini dans package.json > build.
 const APP_USER_MODEL_ID = 'com.stockflow.app';
@@ -87,6 +93,7 @@ app.whenReady().then(async () => {
   require('./handlers/dashboard')(guardedIpc, db, log);
   require('./handlers/stores')(guardedIpc, db, log);
   require('./handlers/settings')(guardedIpc, db, log);
+  require('./handlers/company')(guardedIpc, db, log);
   require('./handlers/activity')(guardedIpc, db, log);
   require('./handlers/promotions')(guardedIpc, db, log);
   require('./handlers/exports')(guardedIpc, db, log, pdf, receipt);

@@ -12,6 +12,8 @@ import LicenseBanner from './components/license/LicenseBanner';
 import CGUPage from './pages/CGUPage';
 import { CGU_VERSION } from './data/cgu';
 import SetupPage from './pages/SetupPage';
+import CompanySetupPage from './pages/CompanySetupPage';
+import { setCurrency } from './utils/money';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 import ProductsPage from './pages/ProductsPage';
@@ -135,7 +137,7 @@ function AuthGate() {
 const LICENSE_RECHECK_MS = 60 * 60 * 1000;
 
 function AppRoot() {
-  // phase: 'loading' | 'license' | 'expired' | 'clock' | 'cgu' | 'setup' | 'ready'
+  // phase: 'loading' | 'license' | 'expired' | 'clock' | 'cgu' | 'setup' | 'company' | 'ready'
   const [phase, setPhase] = useState('loading');
   const [license, setLicense] = useState(null);
   const [cguPrevious, setCguPrevious] = useState(null);
@@ -156,6 +158,9 @@ function AppRoot() {
     if (cguVersion !== CGU_VERSION) { setCguPrevious(cguVersion || null); setPhase('cgu'); return; }
     const needs = await window.api.setup.needsSetup();
     if (needs) { setPhase('setup'); return; }
+    if (await window.api.company.needsProfile()) { setPhase('company'); return; }
+    const company = await window.api.company.get();
+    setCurrency(company.currency);
     setPhase('ready');
   }, []);
 
@@ -180,6 +185,7 @@ function AppRoot() {
   if (phase === 'clock')   return <ClockErrorPage        status={license} onRetry={checkAll} />;
   if (phase === 'cgu')     return <CGUPage previousVersion={cguPrevious} onDone={checkAll} />;
   if (phase === 'setup')   return <SetupPage             onComplete={checkAll} />;
+  if (phase === 'company') return <CompanySetupPage      onDone={checkAll} />;
 
   return (
     <LicenseProvider status={license} refresh={refreshLicense}>

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import * as XLSX from 'xlsx';
+import { money, currencySymbol } from '../utils/money';
 
 // ── Utilitaires CSV ──────────────────────────────────────────
 function toCSV(rows, columns) {
@@ -58,8 +59,8 @@ const EXPORTS = [
       { key: 'barcode',         label: 'Code-barres'       },
       { key: 'name',            label: 'Nom'                },
       { key: 'category_name',   label: 'Catégorie'          },
-      { key: 'price',           label: 'Prix de vente (F)'  },
-      { key: 'cost_price',      label: "Prix d'achat (F)"   },
+      { key: 'price',           get label() { return `Prix de vente (${currencySymbol()})`; } },
+      { key: 'cost_price',      get label() { return `Prix d'achat (${currencySymbol()})`; } },
       { key: 'quantity',        label: 'Stock actuel'       },
       { key: 'alert_threshold', label: "Seuil d'alerte"     },
     ],
@@ -91,8 +92,8 @@ const EXPORTS = [
       { key: 'date',            label: 'Date'           },
       { key: 'client_name',     label: 'Client'         },
       { key: 'store_name',      label: 'Boutique'       },
-      { key: 'total_amount',    label: 'Total (F)'      },
-      { key: 'discount_amount', label: 'Réductions (F)' },
+      { key: 'total_amount',    get label() { return `Total (${currencySymbol()})`; } },
+      { key: 'discount_amount', get label() { return `Réductions (${currencySymbol()})`; } },
       { key: 'created_by_name', label: 'Caissier'       },
     ],
   },
@@ -108,7 +109,7 @@ const EXPORTS = [
       { key: 'date',            label: 'Date'         },
       { key: 'supplier_name',   label: 'Fournisseur'  },
       { key: 'store_name',      label: 'Boutique'     },
-      { key: 'total',           label: 'Total (F)'    },
+      { key: 'total',           get label() { return `Total (${currencySymbol()})`; } },
       { key: 'notes',           label: 'Notes'        },
       { key: 'created_by_name', label: 'Créé par'     },
     ],

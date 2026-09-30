@@ -6,10 +6,17 @@
 const { BrowserWindow, dialog } = require('electron');
 const fs = require('fs');
 
+const { formatAmount, formatMoney } = require('../shared/currency');
+
 const TICKET_WIDTH = 302; // 80mm en pixels @ 96dpi
 
-function fmt(n) {
-  return Number(n).toLocaleString('fr-FR');
+// Devise du ticket en cours (fixée au début de buildReceiptHTML).
+let currency = null;
+function fmt(n) { return formatAmount(n, currency); }
+function money(n) { return formatMoney(n, currency); }
+
+function esc(v) {
+  return String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 }
 
 function fmtDate(d) {
@@ -19,14 +26,23 @@ function fmtDate(d) {
 }
 
 // ── Construction du HTML ticket ──────────────────────────────
-function buildReceiptHTML(sale, items, storeInfo) {
+// ctx : { company (Profil entreprise), store (Boutique de la vente), tva_enabled, tva_rate }
+function buildReceiptHTML(sale, items, ctx) {
+  const company = ctx?.company || {};
+  const branch = ctx?.store || {};
+  currency = company.currency;
+  // En-tête : l'entreprise, puis les coordonnées de la boutique où la vente a eu lieu.
   const store = {
-    name: storeInfo?.store_name || 'StockFlow',
-    address: storeInfo?.store_address || '',
-    phone: storeInfo?.store_phone || '',
-    thanks: storeInfo?.store_thanks || 'Merci de votre visite !',
-    tvaEnabled: storeInfo?.tva_enabled || false,
-    tvaRate: storeInfo?.tva_rate || 0,
+    name: esc(company.name || 'StockFlow'),
+    branch: branch.is_default ? '' : esc(branch.name),
+    address: esc(branch.address || company.address),
+    phone: esc(branch.phone || company.phone),
+    taxId: esc(company.taxId),
+    rccm: esc(company.rccm),
+    logo: company.receiptShowLogo && company.logo ? company.logo : '',
+    thanks: esc(company.receiptThanks || 'Merci de votre visite !'),
+    tvaEnabled: ctx?.tva_enabled || false,
+    tvaRate: ctx?.tva_rate || 0,
   };
 
   const itemsHTML = items.map(it => {
@@ -56,8 +72,8 @@ function buildReceiptHTML(sale, items, storeInfo) {
     }
     const totalHT = sale.total - totalTva;
     tvaSectionHTML = `
-      <div class="total-row"><span>Total HT</span><span>${fmt(Math.round(totalHT))} F</span></div>
-      <div class="total-row"><span>TVA ${store.tvaRate}%</span><span>${fmt(Math.round(totalTva))} F</span></div>
+      <div class="total-row"><span>Total HT</span><span>${money(Math.round(totalHT))}</span></div>
+      <div class="total-row"><span>TVA ${store.tvaRate}%</span><span>${money(Math.round(totalTva))}</span></div>
     `;
   }
 
@@ -99,9 +115,13 @@ function buildReceiptHTML(sale, items, storeInfo) {
 
   <!-- En-tête boutique -->
   <div class="center">
+    ${store.logo ? `<img src="${store.logo}" alt="" style="display:block;max-width:140px;max-height:70px;margin:0 auto 6px;filter:grayscale(1);"/>` : ''}
     <div class="store-name">${store.name}</div>
+    ${store.branch ? `<div class="store-info">${store.branch}</div>` : ''}
     ${store.address ? `<div class="store-info">${store.address}</div>` : ''}
-    ${store.phone ? `<div class="store-info">Tél: ${store.phone}</div>` : ''}
+    ${store.phone ? `<div class="store-info">Tél : ${store.phone}</div>` : ''}
+    ${store.taxId ? `<div class="store-info">NIF : ${store.taxId}</div>` : ''}
+    ${store.rccm ? `<div class="store-info">RCCM : ${store.rccm}</div>` : ''}
   </div>
 
   <hr class="divider-thick"/>
@@ -130,7 +150,7 @@ function buildReceiptHTML(sale, items, storeInfo) {
     ${tvaSectionHTML}
     <div class="total-row grand">
       <span>TOTAL TTC</span>
-      <span>${fmt(sale.total)} F</span>
+      <span>${money(sale.total)}</span>
     </div>
   </div>
 

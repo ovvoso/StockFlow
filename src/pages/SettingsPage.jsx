@@ -3,15 +3,12 @@ import ConfirmModal from '../components/ConfirmModal';
 import { useConfirm } from '../hooks/useConfirm';
 import { useAuth } from '../context/AuthContext';
 import LicenseSection from '../components/license/LicenseSection';
+import CompanySection from '../components/company/CompanySection';
+import { money, currencySymbol } from '../utils/money';
 
 export default function SettingsPage({ showToast, stores, reloadStores }) {
   const { confirm, confirmProps } = useConfirm();
   const { isSuperAdmin } = useAuth();
-  // ── Store info ──────────────────────────────────────────────
-  const [form, setForm] = useState({
-    store_name: '', store_address: '', store_phone: '', store_thanks: '',
-  });
-  const [saving, setSaving] = useState(false);
 
   // ── TVA ─────────────────────────────────────────────────────
   const [tva, setTva] = useState({ enabled: false, rate: '18' });
@@ -36,21 +33,14 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
   const [loading, setLoading] = useState(true);
 
   const loadAll = useCallback(async () => {
-    const [info, storeInfo, backupList, tvaEnabled, tvaRate, driveStatus] = await Promise.all([
+    const [info, backupList, tvaEnabled, tvaRate, driveStatus] = await Promise.all([
       window.api.backup.info(),
-      window.api.store.getInfo(),
       window.api.backup.list(),
       window.api.settings.get('tva_enabled'),
       window.api.settings.get('tva_rate'),
       window.api.drive.status(),
     ]);
     setDbInfo(info);
-    setForm({
-      store_name:    storeInfo.store_name || '',
-      store_address: storeInfo.store_address || '',
-      store_phone:   storeInfo.store_phone || '',
-      store_thanks:  storeInfo.store_thanks || '',
-    });
     setTva({ enabled: tvaEnabled === '1', rate: tvaRate || '18' });
     setBackups(backupList.backups || []);
     setDrive(driveStatus);
@@ -73,19 +63,6 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
       .catch(() => {});
     return () => { cancelled = true; };
   }, [drive.connected]);
-
-  // ── Store handlers ──────────────────────────────────────────
-  async function handleSave(e) {
-    e.preventDefault();
-    setSaving(true);
-    await window.api.store.setInfo(form);
-    showToast('Paramètres enregistrés', 'success');
-    setSaving(false);
-  }
-
-  function onChange(e) {
-    setForm(prev => ({ ...prev, [e.target.name]: e.target.value }));
-  }
 
   // ── TVA handler ─────────────────────────────────────────────
   async function handleSaveTva(e) {
@@ -524,7 +501,7 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
                   <td className="muted">{s.address || '—'}</td>
                   <td className="mono">{s.phone || '—'}</td>
                   <td className="num mono">{s.sales_count || 0}</td>
-                  <td className="num mono td-bold">{Number(s.total_revenue || 0).toLocaleString('fr-FR')} F</td>
+                  <td className="num mono td-bold">{money(s.total_revenue || 0)}</td>
                   <td className="td-actions">
                     {!s.is_default && (
                       <button className="btn-sm btn-sm--edit" onClick={async () => {
@@ -620,74 +597,8 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
         </form>
       </div>
 
-      {/* ══════ BOUTIQUE + APERÇU TICKET ══════ */}
-      <div className="settings-section" style={{ marginTop: 32 }}>
-        <h2 className="settings-section__title">Informations de la boutique</h2>
-        <p className="settings-desc">
-          Ces informations apparaissent sur tous les tickets de caisse et reçus générés.
-        </p>
-      </div>
+      <CompanySection showToast={showToast} stores={stores} />
 
-      <div className="settings-grid">
-        <div className="card">
-          <form onSubmit={handleSave} className="modal-form">
-            <div className="form-group">
-              <label>Nom de la boutique</label>
-              <input name="store_name" value={form.store_name} onChange={onChange}
-                placeholder="Ex: Quincaillerie Centrale" />
-            </div>
-            <div className="form-group">
-              <label>Adresse</label>
-              <input name="store_address" value={form.store_address} onChange={onChange}
-                placeholder="Ex: Avenue Cheikh Anta Diop, Dakar" />
-            </div>
-            <div className="form-group">
-              <label>Téléphone</label>
-              <input name="store_phone" value={form.store_phone} onChange={onChange}
-                placeholder="Ex: 77 123 45 67" />
-            </div>
-            <div className="form-group">
-              <label>Message de remerciement</label>
-              <input name="store_thanks" value={form.store_thanks} onChange={onChange}
-                placeholder="Ex: Merci de votre visite !" />
-            </div>
-            <button type="submit" className="btn btn--primary" disabled={saving} style={{ marginTop: 8 }}>
-              {saving ? 'Enregistrement…' : 'Enregistrer les paramètres'}
-            </button>
-          </form>
-        </div>
-
-        <div className="card">
-          <h3 className="card__title">Aperçu du ticket</h3>
-          <div className="receipt-preview">
-            <div className="rp-header">
-              <div className="rp-store-name">{form.store_name || 'StockFlow'}</div>
-              {form.store_address && <div className="rp-store-info">{form.store_address}</div>}
-              {form.store_phone && <div className="rp-store-info">Tél: {form.store_phone}</div>}
-            </div>
-            <div className="rp-divider-thick" />
-            <div className="rp-meta"><span>Reçu N°</span><span>000042</span></div>
-            <div className="rp-meta"><span>Date</span><span>{new Date().toLocaleDateString('fr-FR')}</span></div>
-            <div className="rp-meta"><span>Client</span><span>Mme Ndiaye</span></div>
-            <div className="rp-divider" />
-            <div className="rp-item">
-              <div className="rp-item-name">Ciment Portland 50kg</div>
-              <div className="rp-item-detail"><span>3 x 4 500</span><span>13 500</span></div>
-            </div>
-            <div className="rp-item">
-              <div className="rp-item-name">Fer à béton 10mm</div>
-              <div className="rp-item-detail"><span>5 x 3 200</span><span>16 000</span></div>
-            </div>
-            <div className="rp-divider" />
-            <div className="rp-total"><span>TOTAL</span><span>29 500 F</span></div>
-            <div className="rp-divider" />
-            <div className="rp-footer">
-              <div className="rp-thanks">{form.store_thanks || 'Merci de votre visite !'}</div>
-              <div>Conservez ce reçu comme preuve d'achat</div>
-            </div>
-          </div>
-        </div>
-      </div>
       {isSuperAdmin && <LicenseSection showToast={showToast} />}
 
       {/* ── Mode Test Onboarding (développement uniquement) ────── */}
@@ -697,7 +608,7 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
             <p className="onb-test-title">⚠ Zone de test — Super Admin</p>
             <p className="onb-test-desc">
               Réinitialise la licence et les CGU pour rejouer le processus d'onboarding complet
-              (Licence → CGU → Connexion). Vos données ne sont pas effacées. Absent de l'exe installé.
+              (Licence → CGU → Profil entreprise → Connexion). Vos données ne sont pas effacées. Absent de l'exe installé.
             </p>
             <button
               className="btn btn--danger"
@@ -705,6 +616,7 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
                 const ok = await confirm('La licence et les CGU seront réinitialisées. L\'application redémarrera le processus d\'onboarding. Vos données restent intactes. Continuer ?');
                 if (!ok) return;
                 await window.api.license.resetForTesting();
+                await window.api.company.resetForTesting();
                 await window.api.settings.set('cgu_version', '');
                 window.location.reload();
               }}

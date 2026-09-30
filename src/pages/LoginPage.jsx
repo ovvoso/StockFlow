@@ -15,8 +15,8 @@ export default function LoginPage() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    window.api.store.getInfo().then(info => {
-      if (info?.store_name) setStoreName(info.store_name);
+    window.api.company.get().then(c => {
+      if (c?.name) setStoreName(c.name);
     }).catch(() => {}).finally(() => setReady(true));
   }, []);
 

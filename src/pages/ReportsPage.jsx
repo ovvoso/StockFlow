@@ -3,6 +3,7 @@ import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
   LineChart, Line, CartesianGrid,
 } from 'recharts';
+import { money, currencySymbol } from '../utils/money';
 
 const TABS = ['Journalier', 'Mensuel', 'Annuel'];
 const MONTHS_SHORT = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Jun', 'Jul', 'Aoû', 'Sep', 'Oct', 'Nov', 'Déc'];
@@ -11,9 +12,9 @@ const DAYS_FR      = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendre
 
 function fNum(n) { return Number(n || 0).toLocaleString('fr-FR'); }
 function fCompact(v) {
-  if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1)}M F`;
-  if (v >= 1_000)     return `${(v / 1_000).toFixed(0)}k F`;
-  return `${v} F`;
+  if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1)}M ${currencySymbol()}`;
+  if (v >= 1_000)     return `${(v / 1_000).toFixed(0)}k ${currencySymbol()}`;
+  return money(v);
 }
 function fAxis(v) {
   if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1)}M`;
@@ -30,7 +31,7 @@ function CustomTooltip({ active, payload, label }) {
   return (
     <div className="rpt-tooltip">
       <div className="rpt-tooltip__label">{label}</div>
-      <div className="rpt-tooltip__value">{fNum(payload[0].value)} F</div>
+      <div className="rpt-tooltip__value">{money(payload[0].value)}</div>
       {payload[1] && <div className="rpt-tooltip__sub">{payload[1].name} : {fNum(payload[1].value)}</div>}
     </div>
   );
@@ -152,7 +153,7 @@ export default function ReportsPage({ showToast }) {
                   <span className="rpt-kpi__icon">💰</span>
                   <div>
                     <div className="rpt-kpi__label">CA du jour</div>
-                    <div className="rpt-kpi__value">{fNum(daily.summary.ca)} F</div>
+                    <div className="rpt-kpi__value">{money(daily.summary.ca)}</div>
                   </div>
                 </div>
                 <div className="rpt-kpi rpt-kpi--success">
@@ -168,7 +169,7 @@ export default function ReportsPage({ showToast }) {
                     <div className="rpt-kpi__label">Panier moyen</div>
                     <div className="rpt-kpi__value">
                       {daily.summary.total_sales > 0
-                        ? `${fNum(Math.round(daily.summary.ca / daily.summary.total_sales))} F`
+                        ? `${money(Math.round(daily.summary.ca / daily.summary.total_sales))}`
                         : '— F'}
                     </div>
                   </div>
@@ -194,7 +195,7 @@ export default function ReportsPage({ showToast }) {
                         tickFormatter={fAxis}
                       />
                       <Tooltip
-                        formatter={v => [`${fNum(v)} F`, 'Total']}
+                        formatter={v => [`${money(v)}`, 'Total']}
                         labelFormatter={h => `${h}h00`}
                         contentStyle={tooltipStyle}
                         labelStyle={{ color: text3Color }}
@@ -227,7 +228,7 @@ export default function ReportsPage({ showToast }) {
                             <td className="rpt-rank">#{i + 1}</td>
                             <td className="td-bold">{p.name}</td>
                             <td className="num mono">{fNum(p.qty_sold)}</td>
-                            <td className="num mono rpt-amount">{fNum(p.revenue)} F</td>
+                            <td className="num mono rpt-amount">{money(p.revenue)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -284,7 +285,7 @@ export default function ReportsPage({ showToast }) {
                   <span className="rpt-kpi__icon">💰</span>
                   <div>
                     <div className="rpt-kpi__label">CA du mois</div>
-                    <div className="rpt-kpi__value">{fNum(monthly.summary.ca)} F</div>
+                    <div className="rpt-kpi__value">{money(monthly.summary.ca)}</div>
                   </div>
                 </div>
                 <div className="rpt-kpi rpt-kpi--success">
@@ -300,7 +301,7 @@ export default function ReportsPage({ showToast }) {
                     <div className="rpt-kpi__label">Panier moyen</div>
                     <div className="rpt-kpi__value">
                       {monthly.summary.total_sales > 0
-                        ? `${fNum(Math.round(monthly.summary.ca / monthly.summary.total_sales))} F`
+                        ? `${money(Math.round(monthly.summary.ca / monthly.summary.total_sales))}`
                         : '— F'}
                     </div>
                   </div>
@@ -328,7 +329,7 @@ export default function ReportsPage({ showToast }) {
                       tickFormatter={fAxis}
                     />
                     <Tooltip
-                      formatter={v => [`${fNum(v)} F`, 'CA']}
+                      formatter={v => [`${money(v)}`, 'CA']}
                       labelFormatter={d => `Jour ${d}`}
                       contentStyle={tooltipStyle}
                       labelStyle={{ color: text3Color }}
@@ -360,7 +361,7 @@ export default function ReportsPage({ showToast }) {
                           <tr key={i}>
                             <td className="td-bold">{p.name}</td>
                             <td className="num mono">{fNum(p.qty_sold)}</td>
-                            <td className="num mono rpt-amount">{fNum(p.revenue)} F</td>
+                            <td className="num mono rpt-amount">{money(p.revenue)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -380,7 +381,7 @@ export default function ReportsPage({ showToast }) {
                           <tr key={i}>
                             <td className="td-bold">{c.name}</td>
                             <td className="num mono">{c.total_sales}</td>
-                            <td className="num mono rpt-amount">{fNum(c.total_amount)} F</td>
+                            <td className="num mono rpt-amount">{money(c.total_amount)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -422,7 +423,7 @@ export default function ReportsPage({ showToast }) {
                   <span className="rpt-kpi__icon">💰</span>
                   <div>
                     <div className="rpt-kpi__label">CA annuel</div>
-                    <div className="rpt-kpi__value">{fNum(annual.summary.ca)} F</div>
+                    <div className="rpt-kpi__value">{money(annual.summary.ca)}</div>
                   </div>
                 </div>
                 <div className="rpt-kpi rpt-kpi--success">
@@ -440,7 +441,7 @@ export default function ReportsPage({ showToast }) {
                   <span className="rpt-kpi__icon">📊</span>
                   <div>
                     <div className="rpt-kpi__label">Moy. mensuelle</div>
-                    <div className="rpt-kpi__value">{fNum(annual.summary.monthly_avg)} F</div>
+                    <div className="rpt-kpi__value">{money(annual.summary.monthly_avg)}</div>
                   </div>
                 </div>
               </div>
@@ -468,7 +469,7 @@ export default function ReportsPage({ showToast }) {
                       tickFormatter={fAxis}
                     />
                     <Tooltip
-                      formatter={(v, name) => name === 'revenue' ? [`${fNum(v)} F`, 'CA'] : [v, 'Ventes']}
+                      formatter={(v, name) => name === 'revenue' ? [`${money(v)}`, 'CA'] : [v, 'Ventes']}
                       contentStyle={tooltipStyle}
                       labelStyle={{ color: text3Color }}
                       itemStyle={{ color: accentColor }}
@@ -498,7 +499,7 @@ export default function ReportsPage({ showToast }) {
                           <td className="rpt-rank">#{i + 1}</td>
                           <td className="td-bold">{p.name}</td>
                           <td className="num mono">{fNum(p.qty_sold)}</td>
-                          <td className="num mono rpt-amount">{fNum(p.revenue)} F</td>
+                          <td className="num mono rpt-amount">{money(p.revenue)}</td>
                         </tr>
                       ))}
                     </tbody>

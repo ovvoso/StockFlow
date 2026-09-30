@@ -22,6 +22,7 @@ const activityLog = require('./activityLog');
 const notifications = require('./notifications');
 const { getDashboard } = require('./dashboard');
 const { getSetting, setSetting, seedDemoData } = require('./settings');
+const company = require('./company');
 
 function isReady() { return getDb() !== null; }
 function getDbPath() { return _dbPath; }
@@ -297,6 +298,8 @@ function migrate() {
   db.run('CREATE INDEX IF NOT EXISTS idx_activity_created_at ON activity_log(created_at)');
   db.run('CREATE INDEX IF NOT EXISTS idx_activity_category ON activity_log(category)');
 
+  company.migrateLegacyStoreInfo();
+
   saveNow();
 }
 
@@ -312,6 +315,7 @@ module.exports = {
   ...returns,
   ...promotions,
   ...stores,
+  ...company,
   ...activityLog,
   ...notifications,
   getDashboard,
