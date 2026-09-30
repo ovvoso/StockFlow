@@ -14,6 +14,7 @@ import { CGU_VERSION } from './data/cgu';
 import SetupPage from './pages/SetupPage';
 import CompanySetupPage from './pages/CompanySetupPage';
 import { setCurrency } from './utils/money';
+import { LOCK_DELAY_SETTING, LOCK_DELAY_EVENT, parseLockDelay } from './utils/lockDelay';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 import ProductsPage from './pages/ProductsPage';
@@ -119,11 +120,23 @@ function AppLayout() {
 }
 
 function AuthGate() {
-  const { user } = useAuth();
-  const { locked, unlock } = useInactivityLock(!!user);
+  const { user, logout } = useAuth();
+  const [lockMinutes, setLockMinutes] = useState(parseLockDelay(null));
+
+  // Durée réglée dans Paramètres > Sécurité ; appliquée dès son enregistrement.
+  useEffect(() => {
+    window.api.settings.get(LOCK_DELAY_SETTING).then((v) => setLockMinutes(parseLockDelay(v)));
+    const onChange = (e) => setLockMinutes(parseLockDelay(e.detail));
+    window.addEventListener(LOCK_DELAY_EVENT, onChange);
+    return () => window.removeEventListener(LOCK_DELAY_EVENT, onChange);
+  }, []);
+
+  const { locked, unlock } = useInactivityLock(!!user, lockMinutes * 60 * 1000);
   return (
     <>
-      {locked && user && <LockScreen currentUser={user} onUnlock={unlock} />}
+      {locked && user && (
+        <LockScreen currentUser={user} minutes={lockMinutes} onUnlock={unlock} onSwitchUser={logout} />
+      )}
       {/* inert désactive tout focus/clic/clavier sur l'app pendant le verrou */}
       <div {...(locked ? { inert: '' } : {})}>
         {user ? <AppLayout /> : <LoginPage />}

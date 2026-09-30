@@ -4,6 +4,7 @@ import { useConfirm } from '../hooks/useConfirm';
 import { useAuth } from '../context/AuthContext';
 import LicenseSection from '../components/license/LicenseSection';
 import CompanySection from '../components/company/CompanySection';
+import SecuritySection from '../components/SecuritySection';
 import { money, currencySymbol } from '../utils/money';
 
 export default function SettingsPage({ showToast, stores, reloadStores }) {
@@ -598,6 +599,8 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
       </div>
 
       <CompanySection showToast={showToast} stores={stores} />
+
+      <SecuritySection showToast={showToast} />
 
       {isSuperAdmin && <LicenseSection showToast={showToast} />}
 

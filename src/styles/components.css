@@ -830,3 +830,12 @@
 @media (prefers-reduced-motion: reduce) {
   .lock-overlay, .lock-card { animation: none; }
 }
+
+.lock-btn-switch {
+  width: 100%; padding: 10px;
+  background: transparent; color: var(--text-2);
+  border: 1px solid var(--border); border-radius: 10px;
+  font-family: inherit; font-size: 14px; font-weight: 600;
+  cursor: pointer; transition: background .15s, color .15s;
+}
+.lock-btn-switch:hover { background: var(--bg-hover); color: var(--text-1); }
