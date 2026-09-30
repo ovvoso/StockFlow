@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import NotificationPanel from './NotificationPanel';
+import AppLogo from './AppLogo';
 
 const NAV = [
   { id: 'pos',        label: 'Mode Caisse',     icon: '▣', min: 'user', accent: true },
@@ -15,6 +16,8 @@ const NAV = [
   { id: 'suppliers',  label: 'Fournisseurs',    icon: '□', min: 'user' },
   { id: 'activity',   label: 'Journal',          icon: '▤', min: 'admin' },
   { id: 'users',      label: 'Utilisateurs',    icon: '◎', min: 'admin' },
+  { id: 'reports',    label: 'Rapports',        icon: '▦', min: 'admin' },
+  { id: 'exports',    label: 'Exports CSV',     icon: '↓', min: 'admin' },
   { id: 'settings',   label: 'Paramètres',      icon: '⚙', min: 'admin' },
 ];
 
@@ -49,7 +52,7 @@ export default function Sidebar({ currentPage, onNavigate, stores, currentStoreI
   return (
     <aside className="sidebar">
       <div className="sidebar__brand">
-        <span className="sidebar__logo">◈</span>
+        <AppLogo size={34} className="sidebar__logo" />
         <span className="sidebar__title">StockFlow</span>
         <button
           className={`sidebar__notif-btn ${notifCount > 0 ? 'sidebar__notif-btn--active' : ''}`}

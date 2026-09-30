@@ -1,5 +1,11 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('api', {
+  license: {
+    getStatus:       () => ipcRenderer.invoke('license:getStatus'),
+    activateText:    (text) => ipcRenderer.invoke('license:activateText', text),
+    importFile:      () => ipcRenderer.invoke('license:importFile'),
+    resetForTesting: () => ipcRenderer.invoke('license:resetForTesting'),
+  },
   setup: {
     needsSetup: () => ipcRenderer.invoke('setup:needsSetup'),
     createSuperAdmin: (u, p) => ipcRenderer.invoke('setup:createSuperAdmin', u, p),
@@ -11,6 +17,7 @@ contextBridge.exposeInMainWorld('api', {
     deleteUser: (id) => ipcRenderer.invoke('auth:deleteUser', id),
     toggleActive: (id) => ipcRenderer.invoke('auth:toggleActive', id),
     changePassword: (id, p) => ipcRenderer.invoke('auth:changePassword', id, p),
+    verifyPassword: (u, p) => ipcRenderer.invoke('auth:verifyPassword', u, p),
   },
   products: {
     getAll: () => ipcRenderer.invoke('products:getAll'),
@@ -111,11 +118,26 @@ contextBridge.exposeInMainWorld('api', {
   app: {
     seed: () => ipcRenderer.invoke('app:seed'),
   },
+  reports: {
+    daily:   (p) => ipcRenderer.invoke('reports:daily',   p),
+    monthly: (p) => ipcRenderer.invoke('reports:monthly', p),
+    annual:  (p) => ipcRenderer.invoke('reports:annual',  p),
+  },
   activity: {
     log:      (action, cat, details, uid, uname) => ipcRenderer.invoke('activity:log', action, cat, details, uid, uname),
     getLog:   (filters) => ipcRenderer.invoke('activity:getLog', filters),
     getStats: () => ipcRenderer.invoke('activity:getStats'),
     clear:    (beforeDate) => ipcRenderer.invoke('activity:clear', beforeDate),
+  },
+  drive: {
+    status:         ()      => ipcRenderer.invoke('drive:status'),
+    connect:        ()      => ipcRenderer.invoke('drive:connect'),
+    disconnect:     ()      => ipcRenderer.invoke('drive:disconnect'),
+    upload:         ()      => ipcRenderer.invoke('drive:upload'),
+    list:           ()      => ipcRenderer.invoke('drive:list'),
+    restore:        (id)    => ipcRenderer.invoke('drive:restore', id),
+    quota:          ()      => ipcRenderer.invoke('drive:quota'),
+    setAutoBackup:  (d)     => ipcRenderer.invoke('drive:setAutoBackup', d),
   },
   notifications: {
     check:        () => ipcRenderer.invoke('notifications:check'),

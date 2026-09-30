@@ -30,7 +30,7 @@ function getSaleById(id) {
 
 function getSaleItems(saleId) {
   return queryAll(`
-    SELECT si.*, p.name as product_name
+    SELECT si.*, p.name as product_name, p.tax_mode
     FROM sale_items si JOIN products p ON si.product_id = p.id
     WHERE si.sale_id = ?
   `, [saleId]);
@@ -38,6 +38,10 @@ function getSaleItems(saleId) {
 
 function createSale({ client_id, items, created_by, discount_type, discount_value, store_id }) {
   const db = getDb();
+  const { getSetting } = require('./settings');
+  const tvaEnabled = getSetting('tva_enabled') === '1';
+  const tvaRate = tvaEnabled ? Number(getSetting('tva_rate') || 0) : 0;
+
   for (const item of items) {
     const p = queryOne('SELECT * FROM products WHERE id = ?', [item.product_id]);
     if (!p) return { success: false, error: `Produit ID ${item.product_id} introuvable` };
@@ -48,8 +52,12 @@ function createSale({ client_id, items, created_by, discount_type, discount_valu
   let subtotal = 0;
   const enriched = items.map(item => {
     const p = queryOne('SELECT * FROM products WHERE id = ?', [item.product_id]);
-    subtotal += p.price * item.quantity;
-    return { ...item, unit_price: p.price };
+    // HT → TTC conversion: store TTC in sale_items for consistent reporting
+    const unit_price = (tvaEnabled && tvaRate > 0 && p.tax_mode === 'ht')
+      ? Math.round(p.price * (1 + tvaRate / 100))
+      : p.price;
+    subtotal += unit_price * item.quantity;
+    return { ...item, unit_price };
   });
 
   let discountAmount = 0;

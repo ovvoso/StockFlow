@@ -3,6 +3,8 @@ module.exports = function register(ipcMain, db, log, pdf, receipt) {
     return {
       store_name: db.getSetting('store_name'), store_address: db.getSetting('store_address'),
       store_phone: db.getSetting('store_phone'), store_thanks: db.getSetting('store_thanks'),
+      tva_enabled: db.getSetting('tva_enabled') === '1',
+      tva_rate: Number(db.getSetting('tva_rate') || 0),
     };
   }
 
@@ -25,7 +27,8 @@ module.exports = function register(ipcMain, db, log, pdf, receipt) {
     let label = 'Toutes les ventes';
     if (filters?.period === 'day' && filters?.date) label = `Ventes du ${filters.date}`;
     if (filters?.period === 'month' && filters?.month) label = `Ventes de ${filters.month}`;
-    const html = pdf.buildSalesPDF(data, label);
+    const si = getStoreInfo();
+    const html = pdf.buildSalesPDF(data, label, { enabled: si.tva_enabled, rate: si.tva_rate });
     return pdf.generatePDF(html, `StockFlow_Ventes_${new Date().toISOString().slice(0, 10)}.pdf`);
   });
   ipcMain.handle('pdf:purchases', async (_e, filters) => {

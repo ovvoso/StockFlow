@@ -26,11 +26,11 @@ function getProductByBarcode(barcode) {
   `, [barcode]);
 }
 
-function createProduct({ name, price, cost_price, quantity, alert_threshold, category_id, barcode }) {
+function createProduct({ name, price, cost_price, quantity, alert_threshold, category_id, barcode, tax_mode }) {
   try {
     getDb().run(
-      'INSERT INTO products (name, price, cost_price, quantity, alert_threshold, category_id, barcode) VALUES (?,?,?,?,?,?,?)',
-      [name, price || 0, cost_price || 0, quantity || 0, alert_threshold ?? 5, category_id || null, barcode || '']
+      'INSERT INTO products (name, price, cost_price, quantity, alert_threshold, category_id, barcode, tax_mode) VALUES (?,?,?,?,?,?,?,?)',
+      [name, price || 0, cost_price || 0, quantity || 0, alert_threshold ?? 5, category_id || null, barcode || '', tax_mode || 'ttc']
     );
     save();
     return { success: true, id: lastId() };
@@ -38,7 +38,7 @@ function createProduct({ name, price, cost_price, quantity, alert_threshold, cat
 }
 
 function updateProduct(id, data) {
-  const allowed = ['name', 'price', 'cost_price', 'quantity', 'alert_threshold', 'category_id', 'barcode'];
+  const allowed = ['name', 'price', 'cost_price', 'quantity', 'alert_threshold', 'category_id', 'barcode', 'tax_mode'];
   const fields = [], values = [];
   for (const [k, v] of Object.entries(data)) {
     if (allowed.includes(k)) { fields.push(`${k} = ?`); values.push(v); }

@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { fCurrency } from '../utils/format';
 import { useConfirm } from '../hooks/useConfirm';
 
-const EMPTY = { name: '', price: 0, cost_price: 0, quantity: 0, alert_threshold: 5, category_id: '', barcode: '' };
+const EMPTY = { name: '', price: 0, cost_price: 0, quantity: 0, alert_threshold: 5, category_id: '', barcode: '', tax_mode: 'ttc' };
 const CAT_COLORS = ['#e8a838','#42a5f5','#3dd68c','#ef5350','#f0b429','#e040fb','#26c6da','#ff7043','#ab47bc','#66bb6a'];
 
 function generateBarcode() {
@@ -105,6 +105,7 @@ export default function ProductsPage({ showToast }) {
     setForm({
       name: p.name, price: p.price, cost_price: p.cost_price || 0, quantity: p.quantity,
       alert_threshold: p.alert_threshold, category_id: p.category_id || '', barcode: p.barcode || '',
+      tax_mode: p.tax_mode || 'ttc',
     });
     setModalOpen(true);
   }
@@ -365,6 +366,14 @@ export default function ProductsPage({ showToast }) {
               <input name="quantity" type="number" min="0" value={form.quantity} onChange={onChange} /></div>
             <div className="form-group"><label>Seuil d'alerte</label>
               <input name="alert_threshold" type="number" min="0" value={form.alert_threshold} onChange={onChange} /></div>
+          </div>
+          <div className="form-group">
+            <label>Régime de taxe</label>
+            <select name="tax_mode" value={form.tax_mode} onChange={onChange}>
+              <option value="ttc">TTC — Prix affiché toutes taxes comprises</option>
+              <option value="ht">HT — Prix hors taxe (TVA ajoutée à la vente)</option>
+              <option value="exempt">Exonéré — Pas de TVA</option>
+            </select>
           </div>
           {form.price > 0 && form.cost_price > 0 && (
             <div className="margin-preview">

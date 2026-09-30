@@ -25,13 +25,15 @@ function buildReceiptHTML(sale, items, storeInfo) {
     address: storeInfo?.store_address || '',
     phone: storeInfo?.store_phone || '',
     thanks: storeInfo?.store_thanks || 'Merci de votre visite !',
+    tvaEnabled: storeInfo?.tva_enabled || false,
+    tvaRate: storeInfo?.tva_rate || 0,
   };
 
   const itemsHTML = items.map(it => {
     const lineTotal = it.unit_price * it.quantity;
     return `
       <div class="item">
-        <div class="item-name">${it.product_name}</div>
+        <div class="item-name">${it.product_name}${it.tax_mode === 'exempt' ? ' <span style="font-size:9px;color:#888;">(exonéré)</span>' : ''}</div>
         <div class="item-detail">
           <span>${it.quantity} x ${fmt(it.unit_price)}</span>
           <span class="item-total">${fmt(lineTotal)}</span>
@@ -41,6 +43,23 @@ function buildReceiptHTML(sale, items, storeInfo) {
   }).join('');
 
   const totalItems = items.reduce((s, it) => s + it.quantity, 0);
+
+  // TVA breakdown
+  let tvaSectionHTML = '';
+  if (store.tvaEnabled && store.tvaRate > 0) {
+    const tvaRateDec = store.tvaRate / 100;
+    let totalTva = 0;
+    for (const it of items) {
+      if (it.tax_mode !== 'exempt') {
+        totalTva += it.unit_price * it.quantity * tvaRateDec / (1 + tvaRateDec);
+      }
+    }
+    const totalHT = sale.total - totalTva;
+    tvaSectionHTML = `
+      <div class="total-row"><span>Total HT</span><span>${fmt(Math.round(totalHT))} F</span></div>
+      <div class="total-row"><span>TVA ${store.tvaRate}%</span><span>${fmt(Math.round(totalTva))} F</span></div>
+    `;
+  }
 
   return `<!DOCTYPE html>
 <html><head><meta charset="UTF-8"/>
@@ -108,8 +127,9 @@ function buildReceiptHTML(sale, items, storeInfo) {
       <span>Articles</span>
       <span>${totalItems}</span>
     </div>
+    ${tvaSectionHTML}
     <div class="total-row grand">
-      <span>TOTAL</span>
+      <span>TOTAL TTC</span>
       <span>${fmt(sale.total)} F</span>
     </div>
   </div>

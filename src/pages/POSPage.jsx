@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
+import AppLogo from '../components/AppLogo';
 
 export default function POSPage({ showToast, storeId, onExit }) {
   const { user } = useAuth();
@@ -13,16 +14,23 @@ export default function POSPage({ showToast, storeId, onExit }) {
   const [processing, setProcessing] = useState(false);
   const [lastSaleId, setLastSaleId] = useState(null);
   const [showSuccess, setShowSuccess] = useState(false);
+  const [amountReceived, setAmountReceived] = useState(0);
+  const [lastChange, setLastChange] = useState(null);
+  const [lastSaleTotal, setLastSaleTotal] = useState(0);
+  const [tva, setTva] = useState({ enabled: false, rate: 0 });
   const searchRef = useRef(null);
   const barcodeRef = useRef(null);
 
   const load = useCallback(async () => {
-    const [p, c, cl] = await Promise.all([
+    const [p, c, cl, tvaEnabled, tvaRate] = await Promise.all([
       window.api.products.getAll(),
       window.api.categories.getAll(),
       window.api.clients.getAll(),
+      window.api.settings.get('tva_enabled'),
+      window.api.settings.get('tva_rate'),
     ]);
     setProducts(p); setCategories(c); setClients(cl);
+    setTva({ enabled: tvaEnabled === '1', rate: Number(tvaRate || 0) });
   }, []);
 
   useEffect(() => { load(); }, [load]);
@@ -60,7 +68,12 @@ export default function POSPage({ showToast, storeId, onExit }) {
 
     // Check promotion
     const promo = await window.api.promotions.getForProduct(product.id);
-    const finalPrice = promo ? promo.discounted_price : product.price;
+    const basePrice = promo ? promo.discounted_price : product.price;
+    // HT → TTC conversion for display (mirrors what createSale will do)
+    const taxMode = product.tax_mode || 'ttc';
+    const finalPrice = (tva.enabled && tva.rate > 0 && taxMode === 'ht')
+      ? Math.round(basePrice * (1 + tva.rate / 100))
+      : basePrice;
 
     if (existing) {
       setCart(cart.map(c => c.product_id === product.id
@@ -71,6 +84,7 @@ export default function POSPage({ showToast, storeId, onExit }) {
       setCart([...cart, {
         product_id: product.id,
         product_name: product.name,
+        tax_mode: taxMode,
         unit_price: finalPrice,
         original_price: product.price,
         has_promo: !!promo,
@@ -102,6 +116,7 @@ export default function POSPage({ showToast, storeId, onExit }) {
     if (cart.length > 0 && confirm('Vider le panier ?')) {
       setCart([]);
       setClientId('');
+      setAmountReceived(0);
     }
   }
 
@@ -125,6 +140,16 @@ export default function POSPage({ showToast, storeId, onExit }) {
   const subtotal = cart.reduce((s, c) => s + c.unit_price * c.quantity, 0);
   const promoSavings = cart.reduce((s, c) => s + (c.has_promo ? (c.original_price - c.unit_price) * c.quantity : 0), 0);
   const itemCount = cart.reduce((s, c) => s + c.quantity, 0);
+  const change = amountReceived > 0 ? amountReceived - subtotal : null;
+
+  // TVA breakdown (extracted from TTC prices)
+  const tvaAmount = (tva.enabled && tva.rate > 0)
+    ? Math.round(cart.reduce((s, c) => {
+        if (c.tax_mode === 'exempt') return s;
+        return s + c.unit_price * c.quantity * tva.rate / (100 + tva.rate);
+      }, 0))
+    : 0;
+  const subtotalHT = subtotal - tvaAmount;
 
   // ── Payment ─────────────────────────────────────────────────
   async function handlePayment() {
@@ -140,9 +165,12 @@ export default function POSPage({ showToast, storeId, onExit }) {
 
     if (r.success) {
       setLastSaleId(r.id);
+      setLastSaleTotal(subtotal);
+      setLastChange(amountReceived > 0 ? amountReceived - subtotal : null);
       setShowSuccess(true);
       setCart([]);
       setClientId('');
+      setAmountReceived(0);
       load(); // refresh stock
     } else {
       showToast(r.error, 'error');
@@ -166,6 +194,8 @@ export default function POSPage({ showToast, storeId, onExit }) {
   function handleNewSale() {
     setShowSuccess(false);
     setLastSaleId(null);
+    setLastChange(null);
+    setLastSaleTotal(0);
     if (barcodeRef.current) barcodeRef.current.focus();
   }
 
@@ -187,7 +217,13 @@ export default function POSPage({ showToast, storeId, onExit }) {
         <div className="pos-success">
           <div className="pos-success__icon">✓</div>
           <h2 className="pos-success__title">Vente enregistrée</h2>
-          <p className="pos-success__sub">Vente #{lastSaleId} — {f(subtotal)} F</p>
+          <p className="pos-success__sub">Vente #{lastSaleId} — {f(lastSaleTotal)} F</p>
+          {lastChange !== null && lastChange >= 0 && (
+            <div className="pos-success__change-row">
+              <span>Monnaie rendue</span>
+              <span className="pos-success__change-value">{f(lastChange)} F</span>
+            </div>
+          )}
           <div className="pos-success__actions">
             <button className="pos-btn pos-btn--lg pos-btn--primary" onClick={handlePrintReceipt}>
               🖨️ Imprimer le ticket
@@ -213,7 +249,7 @@ export default function POSPage({ showToast, storeId, onExit }) {
           <button className="pos-header__exit" onClick={onExit} title="Quitter la caisse (F10)">
             ✕
           </button>
-          <span className="pos-header__title">◈ StockFlow Caisse</span>
+          <span className="pos-header__title"><AppLogo size={24} className="pos-header__logo" /> StockFlow Caisse</span>
         </div>
         <div className="pos-header__center">
           <input
@@ -339,10 +375,65 @@ export default function POSPage({ showToast, storeId, onExit }) {
                 <span>-{f(promoSavings)} F</span>
               </div>
             )}
+            {tva.enabled && tva.rate > 0 && cart.length > 0 && (
+              <div className="pos-tva-breakdown">
+                <div className="pos-tva-row">
+                  <span>Sous-total HT</span>
+                  <span>{f(subtotalHT)} F</span>
+                </div>
+                <div className="pos-tva-row">
+                  <span>TVA {tva.rate}%</span>
+                  <span>{f(tvaAmount)} F</span>
+                </div>
+              </div>
+            )}
             <div className="pos-cart__total">
-              <span>TOTAL</span>
+              <span>TOTAL TTC</span>
               <span className="pos-cart__total-value">{f(subtotal)} F</span>
             </div>
+
+            {/* ── Rendu de monnaie ── */}
+            <div className="pos-payment">
+              <div className="pos-payment__header">
+                <span className="pos-payment__label">Montant reçu</span>
+                <button
+                  className="pos-payment__exact"
+                  onClick={() => setAmountReceived(subtotal)}
+                  tabIndex={-1}
+                >
+                  Exact
+                </button>
+              </div>
+              <input
+                type="number"
+                className="pos-received-input"
+                value={amountReceived || ''}
+                onChange={e => setAmountReceived(Math.max(0, Number(e.target.value) || 0))}
+                placeholder="0"
+                min="0"
+              />
+              <div className="pos-quick-btns">
+                {[1000, 2000, 5000, 10000].map(amt => (
+                  <button
+                    key={amt}
+                    className="pos-quick-btn"
+                    onClick={() => setAmountReceived(amountReceived + amt)}
+                    tabIndex={-1}
+                  >
+                    +{f(amt)}
+                  </button>
+                ))}
+              </div>
+              {change !== null && (
+                <div className={`pos-change ${change >= 0 ? 'pos-change--ok' : 'pos-change--short'}`}>
+                  <span className="pos-change__label">
+                    {change >= 0 ? 'Monnaie à rendre' : 'Insuffisant — manque'}
+                  </span>
+                  <span className="pos-change__value">{f(Math.abs(change))} F</span>
+                </div>
+              )}
+            </div>
+
             <button
               className="pos-pay-btn"
               onClick={handlePayment}

@@ -137,9 +137,13 @@ function buildClientsPDF(clients) {
 }
 
 // ── VENTES ──────────────────────────────────────────────────
-function buildSalesPDF(sales, periodLabel) {
+function buildSalesPDF(sales, periodLabel, tva) {
   const totalRevenue = sales.reduce((s, sale) => s + sale.total, 0);
   const totalDiscounts = sales.reduce((s, sale) => s + (sale.discount_amount || 0), 0);
+  const tvaEnabled = tva?.enabled && tva?.rate > 0;
+  const tvaRateDec = tvaEnabled ? tva.rate / 100 : 0;
+
+  let totalTvaAll = 0;
 
   const salesHTML = sales.map(sale => {
     const hasDiscount = sale.discount_amount > 0;
@@ -148,6 +152,16 @@ function buildSalesPDF(sales, periodLabel) {
         ? `Remise ${sale.discount_value}% (-${formatNum(sale.discount_amount)} F)`
         : `Remise -${formatNum(sale.discount_amount)} F`)
       : '';
+
+    let saleTva = 0;
+    if (tvaEnabled) {
+      for (const it of (sale.items || [])) {
+        if (it.tax_mode !== 'exempt') {
+          saleTva += it.unit_price * it.quantity * tvaRateDec / (1 + tvaRateDec);
+        }
+      }
+      totalTvaAll += saleTva;
+    }
 
     return `
     <div class="sale-block">
@@ -159,7 +173,7 @@ function buildSalesPDF(sales, periodLabel) {
         <thead><tr><th>Produit</th><th class="num">Prix unitaire</th><th class="num">Qté</th><th class="num">Total</th></tr></thead>
         <tbody>
           ${(sale.items || []).map(it => `<tr>
-            <td>${it.product_name}</td>
+            <td>${it.product_name}${it.tax_mode === 'exempt' ? ' <em style="color:#888;font-size:9px;">(exonéré)</em>' : ''}</td>
             <td class="num">${formatNum(it.unit_price)} F</td>
             <td class="num">${it.quantity}</td>
             <td class="num">${formatNum(it.unit_price * it.quantity)} F</td>
@@ -170,7 +184,11 @@ function buildSalesPDF(sales, periodLabel) {
         <div class="sale-subtotal">Sous-total : ${formatNum(sale.subtotal || (sale.total + sale.discount_amount))} F</div>
         <div class="sale-discount">${discountInfo}</div>
       ` : ''}
-      <div class="sale-total">Total : ${formatNum(sale.total)} F</div>
+      ${tvaEnabled ? `
+        <div class="sale-subtotal">Total HT : ${formatNum(Math.round(sale.total - saleTva))} F</div>
+        <div class="sale-subtotal">TVA ${tva.rate}% : ${formatNum(Math.round(saleTva))} F</div>
+      ` : ''}
+      <div class="sale-total">Total TTC : ${formatNum(sale.total)} F</div>
     </div>
   `}).join('');
 
@@ -181,7 +199,9 @@ function buildSalesPDF(sales, periodLabel) {
     ${header('Rapport des ventes', periodLabel || 'Toutes les ventes')}
     <div class="stats">
       <div class="stat-box"><div class="val">${sales.length}</div><div class="lbl">Ventes</div></div>
-      <div class="stat-box"><div class="val">${formatNum(totalRevenue)} F</div><div class="lbl">Chiffre d'affaires</div></div>
+      <div class="stat-box"><div class="val">${formatNum(totalRevenue)} F</div><div class="lbl">Chiffre d'affaires TTC</div></div>
+      ${tvaEnabled ? `<div class="stat-box"><div class="val">${formatNum(Math.round(totalRevenue - totalTvaAll))} F</div><div class="lbl">Total HT</div></div>` : ''}
+      ${tvaEnabled ? `<div class="stat-box"><div class="val">${formatNum(Math.round(totalTvaAll))} F</div><div class="lbl">TVA ${tva.rate}% collectée</div></div>` : ''}
       ${totalDiscounts > 0 ? `<div class="stat-box"><div class="val warning">${formatNum(totalDiscounts)} F</div><div class="lbl">Remises accordées</div></div>` : ''}
     </div>
     ${salesHTML || '<p>Aucune vente pour cette période.</p>'}

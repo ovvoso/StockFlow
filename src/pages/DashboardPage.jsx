@@ -1,11 +1,34 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import {
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
+  PieChart, Pie, Cell, Legend,
+} from 'recharts';
 import StatCard from '../components/StatCard';
+
+// Palette de secours pour les catégories sans couleur définie
+const CHART_PALETTE = [
+  '#e8a838', '#3dd68c', '#42a5f5', '#ef5350',
+  '#f0b429', '#e040fb', '#26c6da', '#ff7043', '#ab47bc', '#66bb6a',
+];
+
+// Lit une variable CSS au moment du rendu (réactif au changement de thème)
+function cssVar(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+function fmtDay(day) {
+  return new Date(day + 'T00:00').toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
+}
+function fmtDayLong(day) {
+  return new Date(day + 'T00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+}
 
 export default function DashboardPage({ showToast, storeId, stores }) {
   const [d, setD] = useState(null);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
+    setLoading(true);
     setD(await window.api.dashboard.get(storeId || null));
     setLoading(false);
   }, [storeId]);
@@ -21,8 +44,26 @@ export default function DashboardPage({ showToast, storeId, stores }) {
   if (loading) return <div className="page-loader">Chargement…</div>;
 
   const f = n => Number(n).toLocaleString('fr-FR');
-  const maxDaily = Math.max(...(d.dailyStats.map(s => s.total)), 1);
   const storeName = storeId ? (stores || []).find(s => s.id === storeId)?.name : null;
+
+  // ── Comparaison M vs M-1 ────────────────────────────────────
+  const prevTotal = d.prevMonthSales?.total || 0;
+  const evolution = prevTotal > 0
+    ? Number(((d.monthSales.total - prevTotal) / prevTotal * 100).toFixed(1))
+    : null;
+  const evoUp = evolution !== null && evolution >= 0;
+
+  // ── Couleurs recharts (lues depuis le thème actif) ──────────
+  const accentColor = cssVar('--accent')  || '#e8a838';
+  const borderColor = cssVar('--border')  || '#2a3048';
+  const text3Color  = cssVar('--text-3')  || '#6a7394';
+  const tooltipStyle = {
+    background: 'var(--bg-2)',
+    border: '1px solid var(--border)',
+    borderRadius: '8px',
+    fontSize: '13px',
+    color: 'var(--text-1)',
+  };
 
   return (
     <div className="page">
@@ -36,69 +77,152 @@ export default function DashboardPage({ showToast, storeId, stores }) {
         <button className="btn btn--ghost" onClick={handleSeed}>Charger données démo</button>
       </div>
 
-      {/* Stats principales */}
+      {/* ── Stat cards ─────────────────────────────────────────── */}
       <div className="stats-grid stats-grid--6">
-        <StatCard icon="📦" label="Produits" value={f(d.totalProducts)} />
-        <StatCard icon="🛒" label="Ventes" value={f(d.totalSales)}
-          subtitle={`${f(d.revenue)} F`} />
-        <StatCard icon="▽" label="Achats" value={f(d.totalPurchases)}
-          subtitle={`${f(d.totalPurchasesCost)} F`} />
+        <StatCard icon="📦" label="Produits"      value={f(d.totalProducts)} />
+        <StatCard icon="🛒" label="Ventes"        value={f(d.totalSales)}    subtitle={`${f(d.revenue)} F`} />
+        <StatCard icon="▽"  label="Achats"        value={f(d.totalPurchases)} subtitle={`${f(d.totalPurchasesCost)} F`} />
         <StatCard icon="💰" label="Bénéfice brut"
           value={`${f(d.revenue - d.totalCostSold)} F`}
-          subtitle={d.revenue > 0 ? `Marge: ${((d.revenue - d.totalCostSold) / d.revenue * 100).toFixed(1)}%` : ''}
+          subtitle={d.revenue > 0 ? `Marge : ${((d.revenue - d.totalCostSold) / d.revenue * 100).toFixed(1)}%` : ''}
           accent />
-        <StatCard icon="📅" label="Ventes du jour" value={f(d.todaySales.count)}
-          subtitle={`${f(d.todaySales.total)} F`} />
-        <StatCard icon="👥" label="Clients" value={f(d.totalClients)} />
+        <StatCard icon="📅" label="Ventes du jour" value={f(d.todaySales.count)} subtitle={`${f(d.todaySales.total)} F`} />
+        <StatCard icon="👥" label="Clients"        value={f(d.totalClients)} />
         {d.totalDiscounts > 0 && (
           <StatCard icon="🏷️" label="Remises" value={`${f(d.totalDiscounts)} F`} />
         )}
         {d.totalReturns > 0 && (
-          <StatCard icon="↩" label="Retours" value={f(d.totalReturns)}
-            subtitle={`${f(d.totalReturnsCost)} F avoirs`} />
+          <StatCard icon="↩" label="Retours" value={f(d.totalReturns)} subtitle={`${f(d.totalReturnsCost)} F avoirs`} />
         )}
         {d.activePromotions > 0 && (
-          <StatCard icon="★" label="Promotions" value={f(d.activePromotions)}
-            subtitle="actives" />
+          <StatCard icon="★" label="Promotions" value={f(d.activePromotions)} subtitle="actives" />
         )}
       </div>
 
       <div className="dashboard-grid">
-        {/* Graphique barres 7 jours */}
-        <div className="card">
-          <h2 className="card__title">Ventes des 7 derniers jours</h2>
+
+        {/* ── BarChart — Ventes 30 derniers jours (pleine largeur) ── */}
+        <div className="card dash-card--wide">
+          <h2 className="card__title">Ventes des 30 derniers jours</h2>
           {d.dailyStats.length === 0 ? (
-            <p className="card__empty">Aucune donnée</p>
+            <p className="card__empty">Aucune vente sur cette période</p>
           ) : (
-            <div className="bar-chart">
-              {d.dailyStats.map(s => (
-                <div key={s.day} className="bar-chart__col">
-                  <div className="bar-chart__value">{f(s.total)}</div>
-                  <div className="bar-chart__bar-wrap">
-                    <div className="bar-chart__bar"
-                      style={{ height: `${Math.max((s.total / maxDaily) * 100, 4)}%` }} />
-                  </div>
-                  <div className="bar-chart__label">{new Date(s.day + 'T00:00').toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })}</div>
-                </div>
-              ))}
+            <ResponsiveContainer width="100%" height={200}>
+              <BarChart data={d.dailyStats} margin={{ top: 4, right: 4, bottom: 0, left: 4 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke={borderColor} vertical={false} />
+                <XAxis
+                  dataKey="day"
+                  tick={{ fontSize: 10, fill: text3Color }}
+                  tickFormatter={fmtDay}
+                  interval={4}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <YAxis hide />
+                <Tooltip
+                  formatter={v => [f(v) + ' F', 'Total']}
+                  labelFormatter={fmtDayLong}
+                  contentStyle={tooltipStyle}
+                  labelStyle={{ color: text3Color, marginBottom: 4 }}
+                  itemStyle={{ color: accentColor }}
+                  cursor={{ fill: borderColor, opacity: .5 }}
+                />
+                <Bar dataKey="total" fill={accentColor} radius={[4, 4, 0, 0]} maxBarSize={28} />
+              </BarChart>
+            </ResponsiveContainer>
+          )}
+        </div>
+
+        {/* ── Comparaison M vs M-1 ── */}
+        <div className="card">
+          <h2 className="card__title">Comparaison mensuelle</h2>
+          <div className="month-comparison">
+            <div className="month-col">
+              <div className="month-col__label">Ce mois</div>
+              <div className="month-col__value">{f(d.monthSales.total)} F</div>
+              <div className="month-col__count">{f(d.monthSales.count)} vente{d.monthSales.count > 1 ? 's' : ''}</div>
+            </div>
+            <div className="month-col__sep">VS</div>
+            <div className="month-col month-col--prev">
+              <div className="month-col__label">Mois dernier</div>
+              <div className="month-col__value">{f(prevTotal)} F</div>
+              <div className="month-col__count">{f(d.prevMonthSales.count)} vente{d.prevMonthSales.count > 1 ? 's' : ''}</div>
+            </div>
+          </div>
+          {evolution !== null ? (
+            <div className={`month-evolution ${evoUp ? 'month-evolution--up' : 'month-evolution--down'}`}>
+              {evoUp ? '▲' : '▼'} {Math.abs(evolution)}% par rapport au mois dernier
+            </div>
+          ) : (
+            <div className="month-evolution month-evolution--neutral">
+              Pas de données le mois dernier
             </div>
           )}
         </div>
 
-        {/* Top produits */}
+        {/* ── PieChart — Répartition des ventes par catégorie ── */}
         <div className="card">
-          <h2 className="card__title">Top produits vendus</h2>
+          <h2 className="card__title">Ventes par catégorie</h2>
+          {(!d.salesByCategory || d.salesByCategory.length === 0) ? (
+            <p className="card__empty">Aucune vente catégorisée</p>
+          ) : (
+            <ResponsiveContainer width="100%" height={240}>
+              <PieChart>
+                <Pie
+                  data={d.salesByCategory}
+                  dataKey="total_revenue"
+                  nameKey="name"
+                  cx="50%" cy="46%"
+                  outerRadius={82}
+                  innerRadius={36}
+                  paddingAngle={2}
+                >
+                  {d.salesByCategory.map((entry, i) => (
+                    <Cell
+                      key={i}
+                      fill={entry.color || CHART_PALETTE[i % CHART_PALETTE.length]}
+                    />
+                  ))}
+                </Pie>
+                <Tooltip
+                  formatter={(v, name) => [f(v) + ' F', name]}
+                  contentStyle={tooltipStyle}
+                  itemStyle={{ color: 'var(--text-1)' }}
+                />
+                <Legend
+                  iconType="circle"
+                  iconSize={8}
+                  wrapperStyle={{ fontSize: '12px', color: 'var(--text-2)', paddingTop: 8 }}
+                />
+              </PieChart>
+            </ResponsiveContainer>
+          )}
+        </div>
+
+        {/* ── Top 10 produits vendus ── */}
+        <div className="card">
+          <h2 className="card__title">Top 10 produits vendus</h2>
           {d.topProducts.length === 0 ? (
             <p className="card__empty">Aucune vente</p>
           ) : (
             <div className="table-wrap">
-              <table className="table">
-                <thead><tr><th>Produit</th><th className="num">Qté vendue</th><th className="num">CA (F)</th></tr></thead>
+              <table className="table table--compact">
+                <thead>
+                  <tr>
+                    <th style={{ width: 28 }}>#</th>
+                    <th>Produit</th>
+                    <th className="num">Qté</th>
+                    <th className="num">CA (F)</th>
+                  </tr>
+                </thead>
                 <tbody>
                   {d.topProducts.map((p, i) => (
-                    <tr key={i}><td className="td-bold">{p.name}</td>
+                    <tr key={i}>
+                      <td className="muted mono">{i + 1}</td>
+                      <td className="td-bold">{p.name}</td>
                       <td className="num mono">{f(p.total_qty)}</td>
-                      <td className="num mono">{f(p.total_revenue)}</td></tr>
+                      <td className="num mono">{f(p.total_revenue)}</td>
+                    </tr>
                   ))}
                 </tbody>
               </table>
@@ -106,7 +230,7 @@ export default function DashboardPage({ showToast, storeId, stores }) {
           )}
         </div>
 
-        {/* Répartition par catégorie */}
+        {/* ── Stock par catégorie (valeur inventaire) ── */}
         <div className="card">
           <h2 className="card__title">Stock par catégorie</h2>
           {(!d.categoryStats || d.categoryStats.length === 0) ? (
@@ -132,7 +256,7 @@ export default function DashboardPage({ showToast, storeId, stores }) {
           )}
         </div>
 
-        {/* Marges les plus faibles */}
+        {/* ── Marges les plus faibles ── */}
         <div className="card">
           <h2 className="card__title">Marges les plus faibles</h2>
           {(!d.marginProducts || d.marginProducts.length === 0) ? (
@@ -140,7 +264,9 @@ export default function DashboardPage({ showToast, storeId, stores }) {
           ) : (
             <div className="table-wrap">
               <table className="table">
-                <thead><tr><th>Produit</th><th className="num">Achat</th><th className="num">Vente</th><th className="num">Marge</th></tr></thead>
+                <thead>
+                  <tr><th>Produit</th><th className="num">Achat</th><th className="num">Vente</th><th className="num">Marge</th></tr>
+                </thead>
                 <tbody>
                   {d.marginProducts.map((p, i) => (
                     <tr key={i}>
@@ -160,7 +286,7 @@ export default function DashboardPage({ showToast, storeId, stores }) {
           )}
         </div>
 
-        {/* Stock faible */}
+        {/* ── Stock faible ── */}
         <div className="card">
           <h2 className="card__title">
             Stock faible
@@ -175,7 +301,9 @@ export default function DashboardPage({ showToast, storeId, stores }) {
                 <tbody>
                   {d.lowStock.slice(0, 10).map(p => (
                     <tr key={p.id} className="row--warning">
-                      <td>{p.name}</td><td className="num mono">{p.quantity}</td><td className="num mono muted">{p.alert_threshold}</td>
+                      <td>{p.name}</td>
+                      <td className="num mono">{p.quantity}</td>
+                      <td className="num mono muted">{p.alert_threshold}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -184,7 +312,7 @@ export default function DashboardPage({ showToast, storeId, stores }) {
           )}
         </div>
 
-        {/* Ventes récentes */}
+        {/* ── Ventes récentes ── */}
         <div className="card">
           <h2 className="card__title">Ventes récentes</h2>
           {d.recentSales.length === 0 ? (
@@ -207,7 +335,7 @@ export default function DashboardPage({ showToast, storeId, stores }) {
           )}
         </div>
 
-        {/* Derniers achats */}
+        {/* ── Derniers achats ── */}
         <div className="card">
           <h2 className="card__title">Derniers achats</h2>
           {(!d.recentPurchases || d.recentPurchases.length === 0) ? (
@@ -229,6 +357,7 @@ export default function DashboardPage({ showToast, storeId, stores }) {
             </div>
           )}
         </div>
+
       </div>
     </div>
   );

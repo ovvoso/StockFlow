@@ -1,6 +1,16 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
+import { useInactivityLock } from './hooks/useInactivityLock';
+import LockScreen from './pages/LockScreen';
+import SplashScreen from './pages/SplashScreen';
+import LicenseActivationPage from './pages/LicenseActivationPage';
+import LicenseExpiredPage from './pages/LicenseExpiredPage';
+import ClockErrorPage from './pages/ClockErrorPage';
+import { LicenseProvider } from './context/LicenseContext';
+import LicenseBanner from './components/license/LicenseBanner';
+import CGUPage from './pages/CGUPage';
+import { CGU_VERSION } from './data/cgu';
 import SetupPage from './pages/SetupPage';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
@@ -14,6 +24,8 @@ import ReturnsPage from './pages/ReturnsPage';
 import ActivityLogPage from './pages/ActivityLogPage';
 import UsersPage from './pages/UsersPage';
 import SettingsPage from './pages/SettingsPage';
+import ExportsPage from './pages/ExportsPage';
+import ReportsPage from './pages/ReportsPage';
 import POSPage from './pages/POSPage';
 import Sidebar from './components/Sidebar';
 import Toast from './components/Toast';
@@ -60,12 +72,20 @@ function AppLayout() {
     suppliers:  <SuppliersPage  showToast={showToast} />,
     activity:   <ActivityLogPage showToast={showToast} />,
     users:      <UsersPage      showToast={showToast} />,
+    exports:    <ExportsPage    showToast={showToast} />,
+    reports:    <ReportsPage    showToast={showToast} />,
     settings:   <SettingsPage   showToast={showToast} stores={stores} reloadStores={loadStores} />,
   };
 
   function handleNavigate(p) {
     if (p === 'pos') { setPosMode(true); return; }
     setPage(p);
+  }
+
+  function openLicense() {
+    setPage('settings');
+    // La section Licence est dans Paramètres : on y amène directement.
+    setTimeout(() => document.getElementById('settings-license')?.scrollIntoView({ behavior: 'smooth' }), 50);
   }
 
   // POS full-screen mode
@@ -87,7 +107,10 @@ function AppLayout() {
         currentStoreId={currentStoreId}
         onStoreChange={handleStoreChange}
       />
-      <main className="main-content">{pages[page] || pages.dashboard}</main>
+      <main className="main-content">
+        <LicenseBanner onOpenLicense={openLicense} />
+        {pages[page] || pages.dashboard}
+      </main>
       {toast && <Toast key={toast.key} message={toast.message} type={toast.type} onClose={clearToast} />}
     </div>
   );
@@ -95,37 +118,75 @@ function AppLayout() {
 
 function AuthGate() {
   const { user } = useAuth();
-  return user ? <AppLayout /> : <LoginPage />;
+  const { locked, unlock } = useInactivityLock(!!user);
+  return (
+    <>
+      {locked && user && <LockScreen currentUser={user} onUnlock={unlock} />}
+      {/* inert désactive tout focus/clic/clavier sur l'app pendant le verrou */}
+      <div {...(locked ? { inert: '' } : {})}>
+        {user ? <AppLayout /> : <LoginPage />}
+      </div>
+    </>
+  );
 }
 
-function AppRoot() {
-  const [checkingSetup, setCheckingSetup] = useState(true);
-  const [needsSetup, setNeedsSetup] = useState(false);
+// Vérification de la licence pendant l'utilisation : une licence limitée peut
+// arriver à sa fin alors que le logiciel reste ouvert plusieurs jours.
+const LICENSE_RECHECK_MS = 60 * 60 * 1000;
 
-  useEffect(() => {
-    window.api.setup.needsSetup().then(needs => {
-      setNeedsSetup(needs);
-      setCheckingSetup(false);
-    });
+function AppRoot() {
+  // phase: 'loading' | 'license' | 'expired' | 'clock' | 'cgu' | 'setup' | 'ready'
+  const [phase, setPhase] = useState('loading');
+  const [license, setLicense] = useState(null);
+  const [cguPrevious, setCguPrevious] = useState(null);
+
+  const phaseForLicense = (status) => ({
+    not_activated: 'license',
+    invalid:       'license',
+    expired:       'expired',
+    clock_error:   'clock',
+  }[status.state]);
+
+  const checkAll = useCallback(async () => {
+    const status = await window.api.license.getStatus();
+    setLicense(status);
+    if (!status.canAccess) { setPhase(phaseForLicense(status)); return; }
+    // Les CGU sont redemandées dès que leur version change.
+    const cguVersion = await window.api.settings.get('cgu_version');
+    if (cguVersion !== CGU_VERSION) { setCguPrevious(cguVersion || null); setPhase('cgu'); return; }
+    const needs = await window.api.setup.needsSetup();
+    if (needs) { setPhase('setup'); return; }
+    setPhase('ready');
   }, []);
 
-  if (checkingSetup) {
-    return (
-      <div className="app-loader">
-        <div className="loader-pulse" />
-        <p>Chargement de StockFlow…</p>
-      </div>
-    );
-  }
+  const refreshLicense = useCallback(async () => {
+    const status = await window.api.license.getStatus();
+    setLicense(status);
+    if (!status.canAccess) setPhase(phaseForLicense(status));
+    return status;
+  }, []);
 
-  if (needsSetup) {
-    return <SetupPage onComplete={() => setNeedsSetup(false)} />;
-  }
+  useEffect(() => { checkAll(); }, [checkAll]);
+
+  useEffect(() => {
+    if (phase !== 'ready') return undefined;
+    const id = setInterval(refreshLicense, LICENSE_RECHECK_MS);
+    return () => clearInterval(id);
+  }, [phase, refreshLicense]);
+
+  if (phase === 'loading') return <SplashScreen />;
+  if (phase === 'license') return <LicenseActivationPage status={license} onActivated={checkAll} />;
+  if (phase === 'expired') return <LicenseExpiredPage    status={license} onActivated={checkAll} />;
+  if (phase === 'clock')   return <ClockErrorPage        status={license} onRetry={checkAll} />;
+  if (phase === 'cgu')     return <CGUPage previousVersion={cguPrevious} onDone={checkAll} />;
+  if (phase === 'setup')   return <SetupPage             onComplete={checkAll} />;
 
   return (
-    <AuthProvider>
-      <AuthGate />
-    </AuthProvider>
+    <LicenseProvider status={license} refresh={refreshLicense}>
+      <AuthProvider>
+        <AuthGate />
+      </AuthProvider>
+    </LicenseProvider>
   );
 }
 

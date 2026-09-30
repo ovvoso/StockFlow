@@ -38,4 +38,9 @@ module.exports = function register(ipcMain, db, log) {
     if (res.success) log('update', 'user', `Mot de passe changé pour "${u?.username}"`);
     return res;
   });
+  // Vérifie le mot de passe sans logguer (utilisé par le verrou d'inactivité)
+  ipcMain.handle('auth:verifyPassword', (_e, username, password) => {
+    const r = db.login(username, password);
+    return { success: r.success };
+  });
 };
