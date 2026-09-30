@@ -48,6 +48,7 @@
     "files": [
       "electron/**/*",
       "!electron/**/*.test.js",
+      "shared/**/*",
       "dist/**/*"
     ],
     "extraResources": [
