@@ -123,7 +123,7 @@ function registerPrincipal(guardedIpc, { db, log, station, app }) {
   });
   guardedIpc.handle('station:cancelPairing', () => { server?.cancelPairing(); return { success: true }; });
   guardedIpc.handle('station:listRegisters', () => db.listLinkedRegisters());
-  guardedIpc.handle('station:overview', () => ({ role: station.getRole(), lastPaired: server?.lastPaired() || null, ...db.getRegistersOverview() }));
+  guardedIpc.handle('station:overview', (_e, opts) => ({ role: station.getRole(), lastPaired: server?.lastPaired() || null, ...db.getRegistersOverview(opts) }));
   guardedIpc.handle('station:reactivateRegister', (_e, code) => {
     const max = guardedIpc.status().license?.maxLinkedRegisters || 0;
     if (db.countActiveLinkedRegisters() >= max) {

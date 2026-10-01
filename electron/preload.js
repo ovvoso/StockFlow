@@ -24,7 +24,7 @@ contextBridge.exposeInMainWorld('api', {
     startPairing:   () => ipcRenderer.invoke('station:startPairing'),
     cancelPairing:  () => ipcRenderer.invoke('station:cancelPairing'),
     listRegisters:  () => ipcRenderer.invoke('station:listRegisters'),
-    overview:       () => ipcRenderer.invoke('station:overview'),
+    overview:       (opts) => ipcRenderer.invoke('station:overview', opts),
     revokeRegister: (code) => ipcRenderer.invoke('station:revokeRegister', code),
     reactivateRegister: (code) => ipcRenderer.invoke('station:reactivateRegister', code),
     renameRegister: (code, name) => ipcRenderer.invoke('station:renameRegister', code, name),

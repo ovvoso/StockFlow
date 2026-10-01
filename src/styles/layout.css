@@ -301,3 +301,10 @@
 .reg-update { grid-column: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--text-2); }
 .reg-update__ok { color: var(--success); font-weight: 600; }
 @media (max-width: 1200px) { .reg-update { grid-column: 1; } }
+/* Fil des ventes : hauteur fixe, défilement interne (la page ne s'allonge pas). */
+.reg-feed { display: flex; flex-direction: column; max-height: calc(100vh - 400px); min-height: 280px; }
+.reg-feed__title { justify-content: space-between; }
+.reg-feed__title > span { display: flex; align-items: center; }
+.reg-feed__title small { font-size: 12px; font-weight: 600; color: var(--text-3); }
+.reg-feed__list { flex: 1; min-height: 0; overflow-y: auto; margin-right: -8px !important; padding-right: 8px !important; scrollbar-width: thin; }
+.reg-feed__more { justify-content: center; border-bottom: none !important; }
