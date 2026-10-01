@@ -78,6 +78,26 @@ _Avoid_: magasin, succursale, point de vente, store
 Poste qui encaisse les ventes, identifié par un code court (C1, C2…) et un nom ; chaque installation de StockFlow est une caisse.
 _Avoid_: terminal, point d'encaissement, POS
 
+**Rôle du poste**:
+Façon dont une installation de StockFlow participe au magasin, choisie à l'installation : Poste unique, Poste principal ou Caisse reliée. Un même logiciel tient les trois rôles.
+_Avoid_: mode d'installation, type de poste, édition
+
+**Poste unique**:
+Installation autonome qui garde ses propres données et sert de caisse ; le cas de la petite boutique.
+_Avoid_: mode local, standalone
+
+**Poste principal**:
+Installation qui garde les données de tout le magasin, porte la licence et d'où le Super Admin paramètre et suit les caisses ; elle peut aussi être une caisse.
+_Avoid_: serveur, maître, poste central, back-office
+
+**Caisse reliée**:
+Installation sans données propres qui vend en passant par le Poste principal du même réseau local.
+_Avoid_: client, terminal, esclave, caisse secondaire
+
+**Appairage**:
+Rattachement d'une Caisse reliée à un Poste principal au moyen d'un code temporaire affiché sur le Poste principal.
+_Avoid_: jumelage, connexion, enregistrement
+
 **Numéro de ticket**:
 Code de la caisse suivi d'un compteur propre à cette caisse (C1-000042) ; jamais réutilisé, même pour une vente annulée.
 _Avoid_: numéro de reçu, numéro de vente, ID de vente

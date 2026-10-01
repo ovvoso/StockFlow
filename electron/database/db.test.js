@@ -165,3 +165,24 @@ test('Caisse : les ventes antérieures gardent leur numéro, rattachées à C1',
   assert.equal(db.createSale({ items: [{ product_id: p.id, quantity: 1 }] }).ticket_seq, 43, 'la numérotation reprend après');
   db.closeDb();
 });
+
+test('stock : vente au-delà du stock affiché (par défaut) avec alerte, ou refus si désactivé', async () => {
+  freshDir();
+  const db = freshDb();
+  await db.initialize();
+  db.createProduct({ name: 'Savon', price: 300, quantity: 1, alert_threshold: 0 });
+  const p = db.getAllProducts().find((x) => x.name === 'Savon');
+
+  const r = db.createSale({ items: [{ product_id: p.id, quantity: 3 }] });
+  assert.equal(r.success, true, 'le client a l\'article en main : la vente passe');
+  assert.equal(db.getAllProducts().find((x) => x.id === p.id).quantity, -2);
+  db.checkLowStock();
+  const alert = db.getNotifications({}).notifications.find((n) => n.type === 'stock_mismatch' && n.product_id === p.id);
+  assert.ok(alert, 'alerte « stock incohérent »');
+  db.checkLowStock();
+  assert.equal(db.getNotifications({}).notifications.filter((n) => n.type === 'stock_mismatch').length, 1, 'pas de doublon');
+
+  db.setSetting('sell_beyond_stock', '0');
+  assert.equal(db.createSale({ items: [{ product_id: p.id, quantity: 1 }] }).success, false, 'stock strict');
+  db.closeDb();
+});

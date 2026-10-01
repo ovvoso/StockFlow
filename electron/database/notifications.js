@@ -26,8 +26,27 @@ function checkLowStock() {
       newNotifs.push({ type, title, message, product_name: p.name, quantity: p.quantity });
     }
   }
+  // Stock incohérent : vendu au-delà du stock affiché (vol, erreur de saisie,
+  // réception non enregistrée). Le gérant doit corriger l'inventaire.
+  const negative = queryAll('SELECT id, name, quantity FROM products WHERE quantity < 0');
+  for (const p of negative) {
+    const existing = queryOne("SELECT id FROM notifications WHERE product_id = ? AND type = 'stock_mismatch' AND read = 0", [p.id]);
+    if (existing) continue;
+    const message = `"${p.name}" vendu au-delà du stock affiché (stock : ${p.quantity}). Vérifiez l'inventaire.`;
+    getDb().run('INSERT INTO notifications (type, title, message, product_id) VALUES (?,?,?,?)',
+      ['stock_mismatch', 'Stock incohérent', message, p.id]);
+    newNotifs.push({ type: 'stock_mismatch', title: 'Stock incohérent', message, product_name: p.name, quantity: p.quantity });
+  }
   if (newNotifs.length > 0) save();
   return newNotifs;
+}
+
+/** Notification sans produit, non dupliquée tant qu'elle n'est pas lue. */
+function addNotificationOnce(type, title, message) {
+  if (queryOne('SELECT id FROM notifications WHERE type = ? AND message = ? AND read = 0', [type, message])) return false;
+  getDb().run('INSERT INTO notifications (type, title, message) VALUES (?,?,?)', [type, title, message]);
+  save();
+  return true;
 }
 
 function getNotifications({ unreadOnly, limit } = {}) {
@@ -66,6 +85,6 @@ function clearReadNotifications() {
 }
 
 module.exports = {
-  checkLowStock, getNotifications, markNotificationRead, markAllNotificationsRead,
+  checkLowStock, addNotificationOnce, getNotifications, markNotificationRead, markAllNotificationsRead,
   dismissNotification, clearReadNotifications,
 };

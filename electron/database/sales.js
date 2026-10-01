@@ -36,16 +36,20 @@ function getSaleItems(saleId) {
   `, [saleId]);
 }
 
-function createSale({ client_id, items, created_by, discount_type, discount_value, store_id }) {
+function createSale({ client_id, items, created_by, discount_type, discount_value, store_id }, { registerCode: fromRegister } = {}) {
   const db = getDb();
   const { getSetting } = require('./settings');
   const tvaEnabled = getSetting('tva_enabled') === '1';
   const tvaRate = tvaEnabled ? Number(getSetting('tva_rate') || 0) : 0;
 
+  // Vente au-delà du stock affiché (réglage, activé par défaut) : le client est en
+  // caisse avec l'article en main, c'est le stock du logiciel qui est faux. La vente
+  // passe et une alerte « stock incohérent » est créée (voir notifications.js).
+  const sellBeyondStock = getSetting('sell_beyond_stock') !== '0';
   for (const item of items) {
     const p = queryOne('SELECT * FROM products WHERE id = ?', [item.product_id]);
     if (!p) return { success: false, error: `Produit ID ${item.product_id} introuvable` };
-    if (p.quantity < item.quantity)
+    if (p.quantity < item.quantity && !sellBeyondStock)
       return { success: false, error: `Stock insuffisant pour "${p.name}" (dispo: ${p.quantity})` };
   }
 
@@ -72,7 +76,8 @@ function createSale({ client_id, items, created_by, discount_type, discount_valu
 
   // Numéro de ticket propre à la caisse (dans la transaction de la vente : pas de doublon).
   const { getRegister, nextTicketSeq } = require('./register');
-  const registerCode = getRegister().code;
+  // Vente d'une Caisse reliée : son code (fourni par le Poste principal, jamais par l'interface).
+  const registerCode = fromRegister || getRegister().code;
   const ticketSeq = nextTicketSeq(registerCode);
 
   db.run(

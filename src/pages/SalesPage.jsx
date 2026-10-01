@@ -8,6 +8,7 @@ import { fCurrency, fDate } from '../utils/format';
 import { useConfirm } from '../hooks/useConfirm';
 import { money, currencySymbol } from '../utils/money';
 import { formatTicket } from '../../shared/ticket';
+import { useDataRefresh } from '../context/DataRefreshContext';
 
 const PAGE_SIZE = 20;
 
@@ -52,6 +53,7 @@ export default function SalesPage({ showToast, storeId }) {
   }, [getFilters, page]);
 
   useEffect(() => { load(); }, [load]);
+  useDataRefresh(load);
 
   // ── Panier ─────────────────────────────────────────────────
   async function addToCart() {

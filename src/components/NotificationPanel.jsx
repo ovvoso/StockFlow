@@ -72,6 +72,8 @@ export default function NotificationPanel({ isOpen, onClose, onCountChange }) {
   function getIcon(type) {
     if (type === 'out_of_stock') return { icon: '✕', cls: 'notif-icon--danger' };
     if (type === 'low_stock') return { icon: '▼', cls: 'notif-icon--warning' };
+    if (type === 'stock_mismatch') return { icon: '!', cls: 'notif-icon--danger' };
+    if (type === 'update_pending') return { icon: '⟳', cls: 'notif-icon--info' };
     return { icon: 'ℹ', cls: 'notif-icon--info' };
   }
 

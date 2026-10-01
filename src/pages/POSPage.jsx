@@ -4,8 +4,10 @@ import AppLogo from '../components/AppLogo';
 import { money, currencySymbol } from '../utils/money';
 import { LockIcon } from '../components/Sidebar';
 import { formatTicket } from '../../shared/ticket';
+import { useDataRefresh } from '../context/DataRefreshContext';
+import { useStation } from '../context/StationContext';
 
-export default function POSPage({ showToast, storeId, onExit, onLock }) {
+export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel = 'Quitter la caisse (F10)' }) {
   const { user } = useAuth();
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -25,19 +27,30 @@ export default function POSPage({ showToast, storeId, onExit, onLock }) {
   const searchRef = useRef(null);
   const barcodeRef = useRef(null);
 
+  // Réglages du Mode Caisse (Paramètres › Mode Caisse). Client : activé par défaut sur
+  // un Poste unique ou principal, désactivé par défaut sur une Caisse reliée.
+  const isLinkedRegister = useStation().role === 'register';
+  const [askClient, setAskClient] = useState(!isLinkedRegister);
+  const [sellBeyondStock, setSellBeyondStock] = useState(true);
+
   const load = useCallback(async () => {
-    const [p, c, cl, tvaEnabled, tvaRate] = await Promise.all([
+    const [p, c, cl, tvaEnabled, tvaRate, ask, beyond] = await Promise.all([
       window.api.products.getAll(),
       window.api.categories.getAll(),
       window.api.clients.getAll(),
       window.api.settings.get('tva_enabled'),
       window.api.settings.get('tva_rate'),
+      window.api.settings.get(isLinkedRegister ? 'register_ask_client' : 'pos_ask_client'),
+      window.api.settings.get('sell_beyond_stock'),
     ]);
     setProducts(p); setCategories(c); setClients(cl);
     setTva({ enabled: tvaEnabled === '1', rate: Number(tvaRate || 0) });
-  }, []);
+    setAskClient(ask === null ? !isLinkedRegister : ask === '1');
+    setSellBeyondStock(beyond !== '0');
+  }, [isLinkedRegister]);
 
   useEffect(() => { load(); }, [load]);
+  useDataRefresh(load);
 
   // Focus barcode field on mount
   useEffect(() => {
@@ -65,7 +78,7 @@ export default function POSPage({ showToast, storeId, onExit, onLock }) {
   async function addProductToCart(product) {
     const existing = cart.find(c => c.product_id === product.id);
     const curQty = existing ? existing.quantity : 0;
-    if (curQty + 1 > product.quantity) {
+    if (curQty + 1 > product.quantity && !sellBeyondStock) {
       showToast(`Stock insuffisant pour "${product.name}"`, 'error');
       return;
     }
@@ -104,7 +117,7 @@ export default function POSPage({ showToast, storeId, onExit, onLock }) {
       setCart(cart.filter(c => c.product_id !== productId));
     } else {
       const item = cart.find(c => c.product_id === productId);
-      if (item && newQty > item.max_qty) {
+      if (item && newQty > item.max_qty && !sellBeyondStock) {
         showToast('Stock insuffisant', 'error');
         return;
       }
@@ -251,7 +264,7 @@ export default function POSPage({ showToast, storeId, onExit, onLock }) {
       {/* ── Header bar ──────────────────────────────────────── */}
       <div className="pos-header">
         <div className="pos-header__left">
-          <button className="pos-header__exit" onClick={onExit} title="Quitter la caisse (F10)">
+          <button className="pos-header__exit" onClick={onExit} title={exitLabel} aria-label={exitLabel}>
             ✕
           </button>
           <button className="pos-header__exit pos-header__lock" onClick={onLock} title="Verrouiller (Ctrl+L)" aria-label="Verrouiller la session">
@@ -330,10 +343,12 @@ export default function POSPage({ showToast, storeId, onExit, onLock }) {
           <div className="pos-cart__header">
             <h3>Panier <span className="pos-cart__count">{itemCount}</span></h3>
             <div className="pos-cart__header-actions">
-              <select value={clientId} onChange={e => setClientId(e.target.value)} className="pos-client-select">
-                <option value="">Sans client</option>
-                {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
+              {askClient && (
+                <select value={clientId} onChange={e => setClientId(e.target.value)} className="pos-client-select">
+                  <option value="">Sans client</option>
+                  {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              )}
               {cart.length > 0 && (
                 <button className="pos-btn pos-btn--sm pos-btn--ghost" onClick={clearCart}>Vider</button>
               )}

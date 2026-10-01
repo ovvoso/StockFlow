@@ -29,7 +29,7 @@ function saveRegister({ code, name }) {
  * Le dernier numéro attribué est mémorisé : un ticket annulé ne libère pas son
  * numéro, deux tickets papier ne portent donc jamais le même.
  */
-function nextTicketSeq(code) {
+function nextTicketSeq(code = getRegister().code) {
   const key = `ticket_counter_${code}`;
   const stored = Number(getSetting(key)) || 0;
   const maxUsed = queryOne('SELECT MAX(ticket_seq) AS m FROM sales WHERE register_code = ?', [code])?.m || 0;

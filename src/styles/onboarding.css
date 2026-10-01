@@ -974,3 +974,43 @@
   color: var(--accent); font-family: inherit; font-size: inherit; font-weight: 600;
   text-decoration: underline; cursor: pointer;
 }
+
+/* ── Rôle du poste et appairage ────────────────────────────── */
+.role-choices { width: 100%; display: flex; flex-direction: column; gap: 10px; margin: 6px 0 8px; }
+.role-choice {
+  width: 100%; text-align: left; display: flex; flex-direction: column; gap: 4px;
+  padding: 14px 16px; background: var(--bg-2); color: var(--text-1);
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+  font-family: inherit; cursor: pointer; transition: border-color .15s, background .15s;
+}
+.role-choice:hover { border-color: var(--accent); }
+.role-choice--active { border-color: var(--accent); background: var(--accent-bg); }
+.role-choice__title { font-size: 15px; font-weight: 700; }
+.role-choice__text { font-size: 13px; color: var(--text-2); line-height: 1.5; }
+.pairing { width: 100%; display: flex; flex-direction: column; gap: 14px; }
+.pairing__section { display: flex; flex-direction: column; gap: 8px; }
+.pairing__row { display: flex; gap: 8px; }
+.pairing__row .lp-field__input { flex: 1; }
+.pairing__retry { width: auto; padding: 10px 16px; }
+.pairing__code { font-family: 'JetBrains Mono', monospace; font-size: 22px; letter-spacing: 4px; text-align: center; }
+
+/* Mise à jour d'une caisse reliée */
+.update-box { width: 100%; display: flex; flex-direction: column; gap: 10px; }
+.update-bar { width: 100%; height: 8px; border-radius: 99px; background: var(--bg-3); overflow: hidden; }
+.update-bar__fill { height: 100%; background: var(--accent); transition: width .2s; }
+.update-overlay {
+  position: fixed; inset: 0; z-index: 100001;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(0, 0, 0, .55); backdrop-filter: blur(8px);
+}
+.update-card {
+  width: min(440px, calc(100% - 32px)); padding: 28px 28px 24px;
+  display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center;
+  background: var(--bg-1); border: 1px solid var(--border); border-radius: 18px; box-shadow: var(--shadow-lg);
+}
+.update-card h2 { margin: 0; font-size: 19px; }
+.update-card p { margin: 0; font-size: 14px; color: var(--text-2); line-height: 1.6; }
+.update-card__icon { font-size: 30px; color: var(--accent); animation: updSpin 2.4s linear infinite; }
+.update-card__error { color: var(--danger) !important; }
+@keyframes updSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .update-card__icon { animation: none; } }

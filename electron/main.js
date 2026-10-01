@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const db = require('./database');
@@ -7,6 +7,7 @@ const receipt = require('./receiptGenerator');
 const backup = require('./backupManager');
 const { createLicenseService } = require('./license/service');
 const { createGuardedIpc } = require('./license/ipcGuard');
+const { createStationConfig } = require('./station/config');
 
 const isDev = !app.isPackaged;
 let mainWindow = null;
@@ -61,7 +62,8 @@ function log(action, category, details, userId, username) {
   db.logActivity(action, category, details, userId, username);
 }
 
-app.whenReady().then(async () => {
+// ── Poste unique / Poste principal : moteur et base locaux ──────────────────
+async function startLocalEngine(station) {
   await db.initialize();
   // Auto-backup local : une seule fois par jour maximum
   const lastBackups = backup.listAutoBackups();
@@ -80,9 +82,17 @@ app.whenReady().then(async () => {
     setSetting: (k, v) => db.setSetting(k, v),
   });
   // Tous les canaux métier passent par ce garde : sans licence valide, ils refusent.
+  // Temps réel : chaque modification réussie (sur ce poste ou une Caisse reliée)
+  // incrémente la version des données et prévient les fenêtres ouvertes.
+  let dataVersion = 0;
   const guardedIpc = createGuardedIpc(ipcMain, licenseService, {
     getDefaultStoreId: () => db.getDefaultStore()?.id ?? null,
+    onMutation: () => {
+      dataVersion += 1;
+      for (const w of BrowserWindow.getAllWindows()) w.webContents.send('data:changed', dataVersion);
+    },
   });
+  guardedIpc.handle('station:dataVersion', () => dataVersion);
   require('./handlers/license')(guardedIpc, licenseService, () => guardedIpc.invalidate());
 
   require('./handlers/auth')(guardedIpc, db, log, () => guardedIpc.status());
@@ -104,6 +114,8 @@ app.whenReady().then(async () => {
   require('./handlers/notifications')(guardedIpc, db, log);
   require('./handlers/reports')(guardedIpc);
   require('./handlers/drive')(guardedIpc, db);
+  // Poste principal : mise à disposition du moteur pour les Caisses reliées.
+  require('./handlers/station').registerPrincipal(guardedIpc, { db, log, station, app, licenseService });
 
   // Auto-backup Drive au démarrage (délai 8s pour laisser l'app charger)
   setTimeout(() => {
@@ -115,6 +127,22 @@ app.whenReady().then(async () => {
       (k, v) => db.setSetting(k, v),
     ).catch(() => {});
   }, 8000);
+}
+
+app.whenReady().then(async () => {
+  // Rôle du poste (docs/adr/0003). Une installation existante est un Poste unique ;
+  // une installation neuve choisit son rôle au premier écran.
+  const station = createStationConfig({ userDataDir: app.getPath('userData'), safeStorage });
+  if (!station.getRole() && !station.isRoleChoicePending() && fs.existsSync(path.join(app.getPath('userData'), 'stockflow.db'))) {
+    station.setRole('single');
+  }
+  require('./handlers/station').registerCommon(ipcMain, { station, app });
+
+  if (station.getRole() === 'register' && station.getPairing()) {
+    require('./station/linkedRegister').startLinkedRegister(ipcMain, { station, app, receipt });
+  } else {
+    await startLocalEngine(station);
+  }
 
   // Pas de menu Electron par défaut (File/Edit/View…) dans l'exe.
   if (!isDev) Menu.setApplicationMenu(null);
@@ -130,4 +158,4 @@ app.on('window-all-closed', () => {
 });
 
 // Flush any pending debounced save before the process exits
-app.on('before-quit', () => db.saveNow());
+app.on('before-quit', () => { if (db.isReady()) db.saveNow(); });

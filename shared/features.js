@@ -12,11 +12,22 @@ const FEATURES = {
   activityLog: { label: "Journal d'activité",                      minTier: 'pro' },
   driveBackup: { label: 'Sauvegarde Google Drive',                 minTier: 'pro' },
   multiStore:  { label: 'Multi-boutiques',                         minTier: 'entreprise' },
+  linkedRegisters: { label: 'Caisses reliées à un Poste principal', minTier: 'entreprise' },
 };
 
 const TIERS = ['standard', 'pro', 'entreprise'];
 
 const TIER_LABELS = { standard: 'Standard', pro: 'Pro', entreprise: 'Entreprise' };
+
+// Caisses reliées : nombre inscrit dans la licence (champ signé max_registers,
+// saisi dans License Manager) ; valeur appliquée aux licences qui n'en portent pas.
+const DEFAULT_MAX_LINKED_REGISTERS = 2;
+
+function maxLinkedRegistersFor(licenseType, license = {}) {
+  if (!featuresFor(licenseType).linkedRegisters) return 0;
+  const n = Number(license.max_registers);
+  return Number.isInteger(n) && n > 0 ? n : DEFAULT_MAX_LINKED_REGISTERS;
+}
 
 // Nombre maximum de comptes utilisateurs (Infinity = illimité).
 const MAX_USERS = { standard: 3, pro: 10, entreprise: Infinity };
@@ -46,4 +57,7 @@ function maxUsersFor(licenseType) {
   return MAX_USERS[tierOf(licenseType)];
 }
 
-module.exports = { FEATURES, TIERS, TIER_LABELS, MAX_USERS, TIER_OF_TYPE, tierOf, featuresFor, maxUsersFor };
+module.exports = {
+  FEATURES, TIERS, TIER_LABELS, MAX_USERS, TIER_OF_TYPE, DEFAULT_MAX_LINKED_REGISTERS,
+  tierOf, featuresFor, maxUsersFor, maxLinkedRegistersFor,
+};

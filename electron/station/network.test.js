@@ -1,0 +1,203 @@
+// Bout en bout : un vrai Poste principal (HTTPS local) et une Caisse reliée.
+// Lancé dans le Node d'Electron (better-sqlite3) : npm run test:db
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const Module = require('module');
+const selfsigned = require('selfsigned');
+
+const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-net-'));
+const realLoad = Module._load;
+Module._load = function load(request, ...rest) {
+  if (request === 'electron') return { app: { getPath: () => userData, isPackaged: false } };
+  return realLoad.call(this, request, ...rest);
+};
+
+const db = require('../database');
+const { createGuardedIpc } = require('../license/ipcGuard');
+const { featuresFor } = require('../../shared/features');
+const { createPrincipalServer } = require('./server');
+const { createUpdateStore } = require('./updates');
+const client = require('./client');
+
+const PORT = 47900;
+const VERSION = '9.9.9';
+let server;
+let principal;
+let pairing;
+let guarded;
+let mutations = 0;
+let updates;
+
+function licensed(type, maxLinkedRegisters = 5) {
+  return { canAccess: true, license: { type, features: featuresFor(type), maxLinkedRegisters } };
+}
+
+test.before(async () => {
+  await db.initialize();
+  db.setupCompany({ name: 'Supermarché Test', currency: 'XOF' });
+  db.createProduct({ name: 'Riz 5kg', price: 4000, quantity: 50 });
+  db.createSuperAdmin('gerant', 'secret123');
+  db.setSetting('drive_refresh_token', 'NE-DOIT-PAS-SORTIR');
+
+  principal = { status: licensed('entreprise') };
+  const fakeIpc = { handle: () => {} };
+  guarded = createGuardedIpc(fakeIpc, { getStatus: () => principal.status }, {
+    getDefaultStoreId: () => db.getDefaultStore()?.id,
+    onMutation: () => { mutations += 1; },
+  });
+  guarded.handle('station:dataVersion', () => mutations);
+  const log = () => {};
+  for (const h of ['auth', 'products', 'sales', 'settings', 'company', 'register', 'stores', 'promotions', 'clients']) {
+    require(`../handlers/${h}`)(guarded, db, log, () => principal.status);
+  }
+  require('../handlers/exports')(guarded, db, log, {}, {});
+  guarded.handle('license:getStatus', () => principal.status);
+
+  updates = createUpdateStore(path.join(userData, 'station', 'update'));
+  server = createPrincipalServer({ db, guardedIpc: guarded, certDir: path.join(userData, 'station'), appVersion: VERSION, port: PORT, discoveryPort: PORT + 1, updates });
+  await server.start();
+});
+
+test.after(() => { server?.stop(); db.closeDb(); });
+
+test('appairage : code faux refusé, bon code accepté, caisse C2 attribuée', async () => {
+  const { code } = server.startPairing();
+  await assert.rejects(client.pair({ host: '127.0.0.1', port: PORT, code: 'AAAA-AAAA', name: 'Caisse 2', machineId: 'SF-X', version: VERSION }), /Code incorrect/);
+  pairing = await client.pair({ host: '127.0.0.1', port: PORT, code: code.toLowerCase(), name: 'Caisse 2', machineId: 'SF-X', version: VERSION });
+  assert.equal(pairing.register.code, 'C2');
+  assert.equal(pairing.principal.name, 'Supermarché Test');
+  assert.equal(pairing.principal.fingerprint, server.fingerprint);
+  // Un code ne sert qu'une fois.
+  await assert.rejects(client.pair({ host: '127.0.0.1', port: PORT, code, name: 'Autre', version: VERSION }), /Aucun appairage/);
+});
+
+test('découverte : la caisse trouve le Poste principal sur le réseau', async () => {
+  const found = await client.discover(1500, PORT + 1);
+  assert.ok(found.some((p) => p.name === 'Supermarché Test' && p.port === PORT), JSON.stringify(found));
+});
+
+test('la caisse vend via le Poste principal : ticket C2, stock commun', async () => {
+  const products = await client.rpc(pairing, VERSION, 'products:getAll', []);
+  const riz = products.find((p) => p.name === 'Riz 5kg');
+  const sale = await client.rpc(pairing, VERSION, 'sales:create', [{ items: [{ product_id: riz.id, quantity: 2 }] }]);
+  assert.equal(sale.success, true);
+  assert.deepEqual([sale.register_code, sale.ticket_seq], ['C2', 1]);
+  assert.equal(db.getAllProducts().find((p) => p.id === riz.id).quantity, 48, 'stock décompté sur le Poste principal');
+  assert.deepEqual(await client.rpc(pairing, VERSION, 'register:get', []), { code: 'C2', name: 'Caisse 2' });
+  const data = await client.rpc(pairing, VERSION, 'receipt:data', [sale.id]);
+  assert.equal(data.sale.register_code, 'C2');
+});
+
+test('une caisse ne peut ni administrer ni lire les secrets', async () => {
+  await assert.rejects(client.rpc(pairing, VERSION, 'auth:createUser', ['pirate', 'x', 'admin']), /NOT_ALLOWED/);
+  await assert.rejects(client.rpc(pairing, VERSION, 'settings:get', ['drive_refresh_token']), /NOT_ALLOWED/);
+  assert.equal(await client.rpc(pairing, VERSION, 'settings:get', ['tva_enabled']), null);
+});
+
+test('connexion du caissier, et blocage après des essais répétés', async () => {
+  assert.equal((await client.rpc(pairing, VERSION, 'auth:login', ['gerant', 'secret123'])).success, true);
+  for (let i = 0; i < 5; i++) await client.rpc(pairing, VERSION, 'auth:login', ['gerant', 'faux']);
+  const r = await client.rpc(pairing, VERSION, 'auth:login', ['gerant', 'secret123']);
+  assert.match(r.error, /Trop d'essais/);
+});
+
+test('certificat épinglé : un autre poste présentant un autre certificat est refusé', async () => {
+  const other = selfsigned.generate([{ name: 'commonName', value: 'Imposteur' }], { days: 1, keySize: 2048 }).cert;
+  const forged = { ...pairing, principal: { ...pairing.principal, certPem: other } };
+  await assert.rejects(client.rpc(forged, VERSION, 'products:getAll', []), /PRINCIPAL_UNREACHABLE/);
+});
+
+test('version différente, licence sans caisses reliées, caisse révoquée : refusées', async () => {
+  await assert.rejects(client.rpc(pairing, '1.0.0', 'products:getAll', []), /VERSION_MISMATCH/);
+  principal.status = licensed('pro');
+  guarded.invalidate(); // comme après l'import d'une nouvelle licence
+  await assert.rejects(client.rpc(pairing, VERSION, 'products:getAll', []), /FEATURE_REQUIRED/);
+  principal.status = licensed('entreprise');
+  guarded.invalidate();
+  assert.equal(db.revokeLinkedRegister('C2').success, true);
+  await assert.rejects(client.rpc(pairing, VERSION, 'products:getAll', []), /REGISTER_REVOKED/);
+});
+
+test('Poste principal injoignable : erreur explicite', async () => {
+  const away = { ...pairing, principal: { ...pairing.principal, port: PORT + 50 } };
+  await assert.rejects(client.rpc(away, VERSION, 'products:getAll', []), /PRINCIPAL_UNREACHABLE/);
+});
+
+test('ré-appairage du même PC : il reprend son code et est réactivé', async () => {
+  const { code } = server.startPairing();
+  const again = await client.pair({ host: '127.0.0.1', port: PORT, code, name: 'Caisse 2 bis', machineId: 'SF-X', version: VERSION });
+  assert.equal(again.register.code, 'C2', 'pas de doublon C3');
+  const reg = db.listLinkedRegisters().find((x) => x.code === 'C2');
+  assert.equal(reg.revoked_at, null);
+  assert.equal(db.listLinkedRegisters().length, 1);
+  pairing = again;
+});
+
+test('révoquée puis réactivée : la caisse refonctionne sans nouvel appairage', async () => {
+  db.revokeLinkedRegister('C2');
+  await assert.rejects(client.rpc(pairing, VERSION, 'products:getAll', []), /REGISTER_REVOKED/);
+  assert.equal(db.reactivateLinkedRegister('C2').success, true);
+  assert.ok(Array.isArray(await client.rpc(pairing, VERSION, 'products:getAll', [])));
+});
+
+test('temps réel : la vente d’une caisse est signalée, et le caissier est connu du Poste principal', async () => {
+  const before = await client.rpc(pairing, VERSION, 'station:dataVersion', []);
+  const riz = (await client.rpc(pairing, VERSION, 'products:getAll', [])).find((p) => p.name === 'Riz 5kg');
+  await client.rpc(pairing, VERSION, 'sales:create', [{ items: [{ product_id: riz.id, quantity: 1 }] }], 'Awa');
+  // Comme une vraie caisse : le caissier connecté accompagne chaque appel.
+  assert.equal(await client.rpc(pairing, VERSION, 'station:dataVersion', [], 'Awa'), before + 1);
+  const reg = db.getRegistersOverview().registers.find((x) => x.code === 'C2');
+  assert.equal(reg.last_user, 'Awa');
+  assert.equal(reg.online, 1);
+  assert.ok(db.getRegistersOverview().feed.some((f) => f.register_code === 'C2'));
+});
+
+test('nombre de caisses de la licence : appairage refusé au-delà, sauf pour un PC déjà connu', async () => {
+  principal.status = licensed('entreprise', 1);
+  guarded.invalidate();
+  const { code } = server.startPairing();
+  await assert.rejects(
+    client.pair({ host: '127.0.0.1', port: PORT, code, name: 'Caisse en trop', machineId: 'SF-AUTRE', version: VERSION }),
+    /permet 1 caisse/,
+  );
+  // Le PC déjà relié (C2) peut toujours se ré-appairer.
+  const code2 = server.startPairing().code;
+  const again = await client.pair({ host: '127.0.0.1', port: PORT, code: code2, name: 'Caisse 2', machineId: 'SF-X', version: VERSION });
+  assert.equal(again.register.code, 'C2');
+  pairing = again;
+  principal.status = licensed('entreprise');
+  guarded.invalidate();
+});
+
+test('mise à jour : déposée sur le Poste principal, téléchargée et vérifiée par une caisse d’une autre version', async () => {
+  const src = path.join(userData, `StockFlow-Setup-${VERSION}.exe`);
+  fs.writeFileSync(src, Buffer.alloc(300000, 7));
+  const wrong = path.join(userData, 'StockFlow-Setup-1.0.0.exe');
+  fs.writeFileSync(wrong, 'x');
+  assert.equal((await updates.publish(wrong, VERSION)).success, false, 'pas d’installateur d’une autre version');
+  assert.equal((await updates.publish(src, VERSION)).success, true);
+
+  // La caisse a une autre version : ses actions sont refusées, mais la mise à jour lui est accessible.
+  await assert.rejects(client.rpc(pairing, '1.0.0', 'products:getAll', []), /VERSION_MISMATCH/);
+  const info = await client.updateInfo(pairing);
+  assert.equal(info.version, VERSION);
+
+  const dest = path.join(userData, 'telechargee.exe');
+  let last = 0;
+  await client.downloadUpdate(pairing, dest, info, (p) => { last = p; });
+  assert.deepEqual(fs.readFileSync(dest), fs.readFileSync(src));
+  assert.equal(last, 1);
+
+  // Fichier altéré (empreinte différente) : refusé et supprimé.
+  await assert.rejects(client.downloadUpdate(pairing, dest, { ...info, sha256: 'f'.repeat(64) }), /altéré/);
+  assert.equal(fs.existsSync(dest), false);
+});
+
+test('mise à jour : refusée à une caisse révoquée', async () => {
+  db.revokeLinkedRegister('C2');
+  assert.equal(await client.updateInfo(pairing), null);
+  db.reactivateLinkedRegister('C2');
+});

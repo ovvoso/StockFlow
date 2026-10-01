@@ -1,10 +1,44 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('api', {
+  // Temps réel : prévenu à chaque modification des données (voir main.js).
+  onDataChanged: (cb) => {
+    const listener = (_e, version) => cb(version);
+    ipcRenderer.on('data:changed', listener);
+    return () => ipcRenderer.removeListener('data:changed', listener);
+  },
   license: {
     getStatus:       () => ipcRenderer.invoke('license:getStatus'),
     activateText:    (text) => ipcRenderer.invoke('license:activateText', text),
     importFile:      () => ipcRenderer.invoke('license:importFile'),
     resetForTesting: () => ipcRenderer.invoke('license:resetForTesting'),
+  },
+  station: {
+    get:            () => ipcRenderer.invoke('station:get'),
+    getLocal:       (k) => ipcRenderer.invoke('station:getLocal', k),
+    setLocal:       (k, v) => ipcRenderer.invoke('station:setLocal', k, v),
+    setRole:        (role) => ipcRenderer.invoke('station:setRole', role),
+    discover:       () => ipcRenderer.invoke('station:discover'),
+    pair:           (d) => ipcRenderer.invoke('station:pair', d),
+    relaunch:       () => ipcRenderer.invoke('station:relaunch'),
+    forgetPairing:  () => ipcRenderer.invoke('station:forgetPairing'),
+    startPairing:   () => ipcRenderer.invoke('station:startPairing'),
+    cancelPairing:  () => ipcRenderer.invoke('station:cancelPairing'),
+    listRegisters:  () => ipcRenderer.invoke('station:listRegisters'),
+    overview:       () => ipcRenderer.invoke('station:overview'),
+    revokeRegister: (code) => ipcRenderer.invoke('station:revokeRegister', code),
+    reactivateRegister: (code) => ipcRenderer.invoke('station:reactivateRegister', code),
+    renameRegister: (code, name) => ipcRenderer.invoke('station:renameRegister', code, name),
+    setCurrentUser: (u) => ipcRenderer.invoke('station:setCurrentUser', u),
+    dataVersion:    () => ipcRenderer.invoke('station:dataVersion'),
+    updatePackage:  () => ipcRenderer.invoke('station:updatePackage'),
+    publishUpdate:  () => ipcRenderer.invoke('station:publishUpdate'),
+    updateInfo:     () => ipcRenderer.invoke('station:updateInfo'),
+    installUpdate:  () => ipcRenderer.invoke('station:installUpdate'),
+    onUpdateProgress: (cb) => {
+      const l = (_e, p) => cb(p);
+      ipcRenderer.on('station:updateProgress', l);
+      return () => ipcRenderer.removeListener('station:updateProgress', l);
+    },
   },
   register: {
     get:  () => ipcRenderer.invoke('register:get'),

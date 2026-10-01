@@ -6,6 +6,7 @@ import LicenseSection from '../components/license/LicenseSection';
 import CompanySection from '../components/company/CompanySection';
 import SecuritySection from '../components/SecuritySection';
 import RegisterSection from '../components/RegisterSection';
+import PosSettingsSection from '../components/PosSettingsSection';
 import { useFeature } from '../context/LicenseContext';
 import UpgradeModal, { TierBadge } from '../components/license/UpgradeModal';
 import { money, currencySymbol } from '../utils/money';
@@ -643,6 +644,8 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
       </div>
 
       <CompanySection showToast={showToast} stores={stores} />
+
+      <PosSettingsSection showToast={showToast} />
 
       <SecuritySection showToast={showToast} />
 

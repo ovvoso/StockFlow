@@ -9,17 +9,19 @@
     "dev:react": "webpack serve --mode development --config webpack.config.js",
     "dev:electron": "wait-on http://localhost:3500 && electron .",
     "build:react": "webpack --mode production --config webpack.config.js",
-    "build": "npm run build:react && set CSC_IDENTITY_AUTO_DISCOVERY=false&& electron-builder --win --publish never",
+    "build": "node scripts/release.js --auto && npm run build:react && set CSC_IDENTITY_AUTO_DISCOVERY=false&& electron-builder --win --publish never",
     "pack": "electron-builder --dir",
-    "test": "node --test \"electron/license/*.test.js\" && npm run test:db",
+    "test": "node --test \"electron/license/*.test.js\" electron/station/station.test.js && npm run test:db",
     "postinstall": "electron-builder install-app-deps",
-    "test:db": "node scripts/test-db.js"
+    "test:db": "node scripts/test-db.js",
+    "release": "node scripts/release.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
     "better-sqlite3": "^12.11.1",
     "jsbarcode": "^3.11.6",
     "recharts": "^3.8.1",
+    "selfsigned": "^2.4.1",
     "xlsx": "^0.18.5"
   },
   "devDependencies": {

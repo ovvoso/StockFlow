@@ -33,8 +33,9 @@ Référence de ce que débloque chaque type de licence. Vocabulaire : voir [CONT
 | `activityLog` | Journal d'activité | — | ✅ | ✅ |
 | `driveBackup` | Sauvegarde Google Drive | — | ✅ | ✅ |
 | `multiStore` | Multi-boutiques | — | — | ✅ |
+| `linkedRegisters` | Caisses reliées à un Poste principal | — | — | ✅ |
 
-À venir, prévu pour **Entreprise** : caisses reliées à un poste principal (multi-postes).
+Le nombre maximal de Caisses reliées est inscrit dans la licence Entreprise (champ signé, saisi dans License Manager). Une licence qui n'en porte pas en autorise 2.
 
 ## Utilisateurs
 

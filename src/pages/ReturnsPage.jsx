@@ -8,6 +8,7 @@ import { fCurrency, fDate } from '../utils/format';
 import { useConfirm } from '../hooks/useConfirm';
 import { money, currencySymbol } from '../utils/money';
 import { formatTicket } from '../../shared/ticket';
+import { useDataRefresh } from '../context/DataRefreshContext';
 
 const PAGE_SIZE = 20;
 
@@ -40,6 +41,7 @@ export default function ReturnsPage({ showToast, storeId }) {
   }, [getFilters, page]);
 
   useEffect(() => { load(); }, [load]);
+  useDataRefresh(load);
 
   // ── Chercher une vente ────────────────────────────────────
   async function handleSearchSale() {

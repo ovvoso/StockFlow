@@ -5,6 +5,7 @@ import NotificationPanel from './NotificationPanel';
 import AppLogo from './AppLogo';
 import { useLicense } from '../context/LicenseContext';
 import UpgradeModal, { TierBadge } from './license/UpgradeModal';
+import { useDataRefresh } from '../context/DataRefreshContext';
 
 const NAV = [
   { id: 'pos',        label: 'Mode Caisse',     icon: '▣', min: 'user', accent: true },
@@ -17,6 +18,7 @@ const NAV = [
   { id: 'clients',    label: 'Clients',         icon: '○', min: 'user' },
   { id: 'suppliers',  label: 'Fournisseurs',    icon: '□', min: 'user' },
   { id: 'activity',   label: 'Journal',          icon: '▤', min: 'admin', feature: 'activityLog' },
+  { id: 'registers',  label: 'Caisses',         icon: '⧉', min: 'admin', feature: 'linkedRegisters' },
   { id: 'users',      label: 'Utilisateurs',    icon: '◎', min: 'admin' },
   { id: 'reports',    label: 'Rapports',        icon: '▦', min: 'admin', feature: 'reports' },
   { id: 'exports',    label: 'Exports',         icon: '↓', min: 'admin', feature: 'exports' },
@@ -57,6 +59,8 @@ export default function Sidebar({ currentPage, onNavigate, stores, currentStoreI
       setNotifCount(result.unreadCount || 0);
     } catch {}
   }, []);
+
+  useDataRefresh(updateCount);
 
   useEffect(() => {
     updateCount();
