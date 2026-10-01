@@ -7,6 +7,8 @@ import { formatTicket } from '../../shared/ticket';
 import { useDataRefresh } from '../context/DataRefreshContext';
 import { useStation } from '../context/StationContext';
 import { OpeningDialog, ClosingDialog, MovementDialog } from '../components/cash/CashDialogs';
+import useBarcodeScanner from '../hooks/useBarcodeScanner';
+import { normalizeBarcode } from '../../shared/barcode';
 
 export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel = 'Quitter la caisse (F10)' }) {
   const { user, isAdmin } = useAuth();
@@ -64,6 +66,19 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
   useEffect(() => {
     if (barcodeRef.current) barcodeRef.current.focus();
   }, []);
+
+  useBarcodeScanner((code) => scanCode(code), { enabled: !cashDialog });
+
+  // Après un clic (quantité, catégorie, produit…), le curseur revient dans le champ de scan.
+  function refocusScan(e) {
+    if (e.target.closest('input, textarea, select, .modal-overlay')) return;
+    setTimeout(() => {
+      // Le clic a pu ouvrir une fenêtre ou placer le curseur dans un champ : on n'y touche pas.
+      const active = document.activeElement;
+      if (document.querySelector('.modal-overlay') || active?.closest?.('input, textarea, select')) return;
+      barcodeRef.current?.focus();
+    }, 0);
+  }
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -148,12 +163,19 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
   }
 
   // ── Barcode scan ────────────────────────────────────────────
+  // Le scan est capté où que soit le curseur (useBarcodeScanner) ou dans le champ de scan.
   async function handleBarcodeScan(e) {
-    if (e.key !== 'Enter') return;
-    const code = e.target.value.trim();
-    if (!code) return;
+    if (e.key !== 'Enter' && e.key !== 'Tab') return;
+    e.preventDefault();
+    const code = e.target.value;
     e.target.value = '';
+    scanCode(code);
+  }
 
+  async function scanCode(raw) {
+    const code = normalizeBarcode(raw);
+    if (!code) return;
+    if (showSuccess) handleNewSale();
     const product = await window.api.products.getByBarcode(code);
     if (product) {
       addProductToCart(product);
@@ -289,7 +311,7 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
   }
 
   return (
-    <div className="pos">
+    <div className="pos" onMouseUp={refocusScan}>
       {/* ── Header bar ──────────────────────────────────────── */}
       <div className="pos-header">
         <div className="pos-header__left">

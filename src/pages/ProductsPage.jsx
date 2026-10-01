@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import useBarcodeScanner from '../hooks/useBarcodeScanner';
+import { normalizeBarcode } from '../../shared/barcode';
 import Modal from '../components/Modal';
 import ConfirmModal from '../components/ConfirmModal';
 import Pagination from '../components/Pagination';
@@ -60,41 +62,20 @@ export default function ProductsPage({ showToast }) {
   useEffect(() => { load(); }, [load]);
   useDataRefresh(load);
 
-  // ── Barcode scan listener (USB scanners type as keyboard) ──
-  useEffect(() => {
-    let buffer = '';
-    let timeout = null;
-
-    function handleKeyDown(e) {
-      // Ignorer si on est dans un input/textarea/select
-      const tag = e.target.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-
-      if (e.key === 'Enter' && buffer.length >= 4) {
-        handleBarcodeScan(buffer.trim());
-        buffer = '';
-        return;
-      }
-
-      if (e.key.length === 1) {
-        buffer += e.key;
-        clearTimeout(timeout);
-        timeout = setTimeout(() => { buffer = ''; }, 200);
-      }
+  // ── Scan depuis la liste (scanner USB ou téléphone, curseur hors d'un champ) ──
+  useBarcodeScanner(async (code) => {
+    const product = await window.api.products.getByBarcode(code);
+    if (product) {
+      showToast(`Produit trouvé: "${product.name}" — Stock: ${product.quantity}`, 'success');
+    } else {
+      showToast(`Code-barres "${code}" non reconnu`, 'error');
     }
+  }, { enabled: !modalOpen });
 
-    async function handleBarcodeScan(code) {
-      const product = await window.api.products.getByBarcode(code);
-      if (product) {
-        showToast(`Produit trouvé: "${product.name}" — Stock: ${product.quantity}`, 'success');
-      } else {
-        showToast(`Code-barres "${code}" non reconnu`, 'error');
-      }
-    }
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => { window.removeEventListener('keydown', handleKeyDown); clearTimeout(timeout); };
-  }, [showToast]);
+  // Code scanné avec un clavier AZERTY (« (àààà… ») : remis en chiffres ; Entrée n'enregistre pas.
+  function fixBarcode() {
+    setForm((f) => ({ ...f, barcode: normalizeBarcode(f.barcode) }));
+  }
 
   // ── Product handlers ──────────────────────────────────────
   function openCreate() {
@@ -342,6 +323,8 @@ export default function ProductsPage({ showToast }) {
             <label>Code-barres</label>
             <div className="barcode-input-row">
               <input name="barcode" value={form.barcode} onChange={onChange}
+                onBlur={fixBarcode}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); fixBarcode(); } }}
                 placeholder="Scanner ou saisir le code-barres" className="barcode-input" />
               <button type="button" className="btn btn--ghost btn--sm"
                 onClick={() => setForm(p => ({ ...p, barcode: generateBarcode() }))}>
