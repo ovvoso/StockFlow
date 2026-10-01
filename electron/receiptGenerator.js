@@ -7,6 +7,7 @@ const { BrowserWindow, dialog } = require('electron');
 const fs = require('fs');
 
 const { formatAmount, formatMoney } = require('../shared/currency');
+const { formatTicket } = require('../shared/ticket');
 
 const TICKET_WIDTH = 302; // 80mm en pixels @ 96dpi
 
@@ -26,7 +27,7 @@ function fmtDate(d) {
 }
 
 // ── Construction du HTML ticket ──────────────────────────────
-// ctx : { company (Profil entreprise), store (Boutique de la vente), tva_enabled, tva_rate }
+// ctx : { company (Profil entreprise), store (Boutique de la vente), register (Caisse du poste), tva_enabled, tva_rate }
 function buildReceiptHTML(sale, items, ctx) {
   const company = ctx?.company || {};
   const branch = ctx?.store || {};
@@ -128,7 +129,8 @@ function buildReceiptHTML(sale, items, ctx) {
 
   <!-- Infos transaction -->
   <div class="receipt-meta">
-    <div><span>Reçu N°</span><span class="bold">${String(sale.id).padStart(6, '0')}</span></div>
+    <div><span>Ticket N°</span><span class="bold">${formatTicket(sale.register_code, sale.ticket_seq ?? sale.id)}</span></div>
+    ${sale.register_code ? `<div><span>Caisse</span><span>${esc(sale.register_code === ctx?.register?.code ? ctx.register.name : sale.register_code)}</span></div>` : ''}
     <div><span>Date</span><span>${fmtDate(sale.date)}</span></div>
     ${sale.client_name ? `<div><span>Client</span><span>${sale.client_name}</span></div>` : ''}
     ${sale.created_by_name ? `<div><span>Vendeur</span><span>${sale.created_by_name}</span></div>` : ''}

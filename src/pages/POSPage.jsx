@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import AppLogo from '../components/AppLogo';
 import { money, currencySymbol } from '../utils/money';
 import { LockIcon } from '../components/Sidebar';
+import { formatTicket } from '../../shared/ticket';
 
 export default function POSPage({ showToast, storeId, onExit, onLock }) {
   const { user } = useAuth();
@@ -15,6 +16,7 @@ export default function POSPage({ showToast, storeId, onExit, onLock }) {
   const [clientId, setClientId] = useState('');
   const [processing, setProcessing] = useState(false);
   const [lastSaleId, setLastSaleId] = useState(null);
+  const [lastTicket, setLastTicket] = useState('');
   const [showSuccess, setShowSuccess] = useState(false);
   const [amountReceived, setAmountReceived] = useState(0);
   const [lastChange, setLastChange] = useState(null);
@@ -167,6 +169,7 @@ export default function POSPage({ showToast, storeId, onExit, onLock }) {
 
     if (r.success) {
       setLastSaleId(r.id);
+      setLastTicket(formatTicket(r.register_code, r.ticket_seq));
       setLastSaleTotal(subtotal);
       setLastChange(amountReceived > 0 ? amountReceived - subtotal : null);
       setShowSuccess(true);
@@ -219,7 +222,7 @@ export default function POSPage({ showToast, storeId, onExit, onLock }) {
         <div className="pos-success">
           <div className="pos-success__icon">✓</div>
           <h2 className="pos-success__title">Vente enregistrée</h2>
-          <p className="pos-success__sub">Vente #{lastSaleId} — {money(lastSaleTotal)}</p>
+          <p className="pos-success__sub">Ticket {lastTicket} — {money(lastSaleTotal)}</p>
           {lastChange !== null && lastChange >= 0 && (
             <div className="pos-success__change-row">
               <span>Monnaie rendue</span>

@@ -96,6 +96,7 @@ app.whenReady().then(async () => {
   require('./handlers/stores')(guardedIpc, db, log);
   require('./handlers/settings')(guardedIpc, db, log);
   require('./handlers/company')(guardedIpc, db, log);
+  require('./handlers/register')(guardedIpc, db, log);
   require('./handlers/activity')(guardedIpc, db, log);
   require('./handlers/promotions')(guardedIpc, db, log);
   require('./handlers/exports')(guardedIpc, db, log, pdf, receipt);

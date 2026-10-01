@@ -70,9 +70,14 @@ function createSale({ client_id, items, created_by, discount_type, discount_valu
   }
   const total = subtotal - discountAmount;
 
+  // Numéro de ticket propre à la caisse (dans la transaction de la vente : pas de doublon).
+  const { getRegister, nextTicketSeq } = require('./register');
+  const registerCode = getRegister().code;
+  const ticketSeq = nextTicketSeq(registerCode);
+
   db.run(
-    'INSERT INTO sales (client_id, subtotal, discount_type, discount_value, discount_amount, total, created_by, store_id) VALUES (?,?,?,?,?,?,?,?)',
-    [client_id || null, subtotal, dType, dValue, discountAmount, total, created_by || null, store_id || null]
+    'INSERT INTO sales (client_id, subtotal, discount_type, discount_value, discount_amount, total, created_by, store_id, register_code, ticket_seq) VALUES (?,?,?,?,?,?,?,?,?,?)',
+    [client_id || null, subtotal, dType, dValue, discountAmount, total, created_by || null, store_id || null, registerCode, ticketSeq]
   );
   const saleId = lastId();
 
@@ -83,7 +88,7 @@ function createSale({ client_id, items, created_by, discount_type, discount_valu
       [item.quantity, item.product_id]);
   }
   save();
-  return { success: true, id: saleId, total, subtotal, discountAmount };
+  return { success: true, id: saleId, total, subtotal, discountAmount, register_code: registerCode, ticket_seq: ticketSeq };
 }
 
 function deleteSale(id) {

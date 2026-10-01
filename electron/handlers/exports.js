@@ -7,6 +7,7 @@ module.exports = function register(ipcMain, db, log, pdf, receipt) {
       store: stores.find((s) => s.id === storeId) || stores.find((s) => s.is_default) || null,
       tva_enabled: db.getSetting('tva_enabled') === '1',
       tva_rate: Number(db.getSetting('tva_rate') || 0),
+      register: db.getRegister(),
     };
   }
 

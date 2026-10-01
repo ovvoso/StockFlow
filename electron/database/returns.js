@@ -7,8 +7,10 @@ function getReturns({ period, date, month, store_id } = {}) {
   if (store_id) { where.push("r.store_id = ?"); params.push(store_id); }
   const whereClause = where.length ? 'WHERE ' + where.join(' AND ') : '';
   return queryAll(`
-    SELECT r.*, c.name as client_name, u.username as created_by_name, st.name as store_name
+    SELECT r.*, c.name as client_name, u.username as created_by_name, st.name as store_name,
+      sa.register_code as sale_register_code, sa.ticket_seq as sale_ticket_seq
     FROM returns r
+    LEFT JOIN sales sa ON r.sale_id = sa.id
     LEFT JOIN clients c ON r.client_id = c.id
     LEFT JOIN users u ON r.created_by = u.id
     LEFT JOIN stores st ON r.store_id = st.id
@@ -94,8 +96,10 @@ function getReturnsPaginated({ period, date, month, store_id, limit = 20, offset
     params
   );
   const rows = queryAll(`
-    SELECT r.*, c.name as client_name, u.username as created_by_name, st.name as store_name
+    SELECT r.*, c.name as client_name, u.username as created_by_name, st.name as store_name,
+      sa.register_code as sale_register_code, sa.ticket_seq as sale_ticket_seq
     FROM returns r
+    LEFT JOIN sales sa ON r.sale_id = sa.id
     LEFT JOIN clients c ON r.client_id = c.id
     LEFT JOIN users u ON r.created_by = u.id
     LEFT JOIN stores st ON r.store_id = st.id

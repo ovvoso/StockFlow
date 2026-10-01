@@ -291,3 +291,8 @@
   color: var(--text-3); cursor: pointer; transition: color .15s;
 }
 .pwd-field__eye:hover { color: var(--accent); }
+
+/* ── Caisse ────────────────────────────────────────────────── */
+.register-form { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; }
+.register-form .form-group { margin-bottom: 0; width: 120px; }
+.register-form .register-form__name { flex: 1; min-width: 220px; width: auto; }
