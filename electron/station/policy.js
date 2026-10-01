@@ -23,6 +23,7 @@ const REGISTER_CHANNELS = new Set([
   'stores:getDefault',
   'sales:create',
   'receipt:data',
+  'station:dataVersion',
 ]);
 
 // Réglages lisibles par une caisse. Jamais : jetons Google Drive, réglages de licence…

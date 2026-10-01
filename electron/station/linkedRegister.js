@@ -9,7 +9,35 @@ const { REGISTER_CHANNELS } = require('./policy');
 function startLinkedRegister(ipcMain, { station, app, receipt }) {
   const pairing = station.getPairing();
   const version = app.getVersion();
-  const remote = (channel, args) => client.rpc(pairing, version, channel, args);
+  const principalId = pairing.principal.fingerprint.slice(0, 23);
+  let lastSearch = 0;
+  let currentUser = null; // caissier connecté, transmis au Poste principal
+
+  /**
+   * Poste principal injoignable : il a peut-être changé d'adresse (box redémarrée,
+   * reconnexion au wifi). On le recherche par son identifiant et on réessaie.
+   */
+  async function relocate() {
+    if (Date.now() - lastSearch < 10000) return false;
+    lastSearch = Date.now();
+    const found = (await client.discover(2000)).find((p) => p.id === principalId);
+    if (!found || found.host === pairing.principal.host) return false;
+    console.log(`[Caisse reliée] Poste principal retrouvé à ${found.host} (avant : ${pairing.principal.host})`);
+    pairing.principal.host = found.host;
+    station.updatePrincipalHost(found.host);
+    return true;
+  }
+
+  async function remote(channel, args) {
+    try {
+      return await client.rpc(pairing, version, channel, args, currentUser);
+    } catch (err) {
+      if (err.message !== 'PRINCIPAL_UNREACHABLE' || !(await relocate())) throw err;
+      return client.rpc(pairing, version, channel, args, currentUser);
+    }
+  }
+
+  ipcMain.handle('station:setCurrentUser', (_e, username) => { currentUser = username || null; });
 
   const LOCAL = new Set(['settings:get', 'receipt:data']);
   for (const channel of REGISTER_CHANNELS) {

@@ -24,8 +24,16 @@ export default function LoginPage() {
     e.preventDefault();
     if (!username.trim() || !password.trim()) { setError('Remplissez tous les champs'); return; }
     setLoading(true); setError('');
-    const r = await login(username.trim(), password);
-    if (!r.success) { setError(r.error || 'Identifiants incorrects'); setLoading(false); }
+    try {
+      const r = await login(username.trim(), password);
+      if (!r.success) { setError(r.error || 'Identifiants incorrects'); setLoading(false); }
+    } catch (err) {
+      // Caisse reliée : le Poste principal ne répond pas (le chargement ne doit jamais tourner sans fin).
+      setError(String(err?.message).includes('PRINCIPAL_UNREACHABLE')
+        ? 'Poste principal injoignable. Vérifiez le réseau, puis réessayez.'
+        : 'Connexion impossible. Réessayez.');
+      setLoading(false);
+    }
   }
 
   return (

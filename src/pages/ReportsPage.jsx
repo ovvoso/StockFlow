@@ -4,6 +4,7 @@ import {
   LineChart, Line, CartesianGrid,
 } from 'recharts';
 import { money, currencySymbol } from '../utils/money';
+import { useDataRefresh } from '../context/DataRefreshContext';
 
 const TABS = ['Journalier', 'Mensuel', 'Annuel'];
 const MONTHS_SHORT = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Jun', 'Jul', 'Aoû', 'Sep', 'Oct', 'Nov', 'Déc'];
@@ -84,6 +85,8 @@ export default function ReportsPage({ showToast }) {
   useEffect(() => { if (tab === 0) loadDaily(); },   [tab, loadDaily]);
   useEffect(() => { if (tab === 1) loadMonthly(); }, [tab, loadMonthly]);
   useEffect(() => { if (tab === 2) loadAnnual(); },  [tab, loadAnnual]);
+  // Temps réel : l'onglet ouvert se met à jour à chaque vente, y compris des caisses reliées.
+  useDataRefresh(() => [loadDaily, loadMonthly, loadAnnual][tab]?.());
 
   const accentColor = cssVar('--accent') || '#e8a838';
   const borderColor = cssVar('--border') || '#2a3048';

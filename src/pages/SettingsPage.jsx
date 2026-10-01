@@ -6,7 +6,6 @@ import LicenseSection from '../components/license/LicenseSection';
 import CompanySection from '../components/company/CompanySection';
 import SecuritySection from '../components/SecuritySection';
 import RegisterSection from '../components/RegisterSection';
-import LinkedRegistersSection from '../components/LinkedRegistersSection';
 import { useFeature } from '../context/LicenseContext';
 import UpgradeModal, { TierBadge } from '../components/license/UpgradeModal';
 import { money, currencySymbol } from '../utils/money';
@@ -648,8 +647,6 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
       <SecuritySection showToast={showToast} />
 
       {isSuperAdmin && <RegisterSection showToast={showToast} />}
-
-      {isSuperAdmin && <LinkedRegistersSection showToast={showToast} />}
 
       {isSuperAdmin && <LicenseSection showToast={showToast} />}
 

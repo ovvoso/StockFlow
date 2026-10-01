@@ -68,6 +68,7 @@ function createPrincipalServer({ db, guardedIpc, certDir, appVersion, log = () =
   const fingerprint = P.certFingerprint(tls.cert);
   const limiter = createLoginLimiter();
   let pairing = null;
+  let lastPaired = null;
   let httpsServer = null;
   let udp = null;
 
@@ -88,6 +89,7 @@ function createPrincipalServer({ db, guardedIpc, certDir, appVersion, log = () =
     pairing = null; // un code ne sert qu'une fois
     const token = P.newToken();
     const reg = db.createLinkedRegister({ name: body.name, machineId: body.machineId, tokenHash: P.hashToken(token) });
+    lastPaired = { code: reg.code, name: reg.name, at: Date.now() };
     log('create', 'settings', `Caisse reliée ${reg.code} « ${reg.name} » appairée`);
     return send(res, 200, {
       register: { code: reg.code, name: reg.name },
@@ -113,7 +115,9 @@ function createPrincipalServer({ db, guardedIpc, certDir, appVersion, log = () =
     if (!Array.isArray(args) || !isAllowed(channel, args)) {
       return send(res, 403, { error: 'Action non autorisée depuis une caisse.', code: 'NOT_ALLOWED' });
     }
-    db.touchLinkedRegister(reg.id);
+    // Caissier connecté sur la caisse (affiché en direct sur le Poste principal).
+    const user = decodeURIComponent(String(req.headers['x-stockflow-user'] || '')).slice(0, 60) || null;
+    db.touchLinkedRegister(reg.id, user);
 
     // La caisse reçoit sa propre identité, pas celle du Poste principal.
     if (channel === 'register:get') return send(res, 200, { result: { code: reg.code, name: reg.name } });
@@ -174,6 +178,8 @@ function createPrincipalServer({ db, guardedIpc, certDir, appVersion, log = () =
       return { code: pairing.code, expiresAt: pairing.expiresAt };
     },
     cancelPairing() { pairing = null; },
+    /** Dernière caisse appairée (l'écran « Caisses » ferme le code et l'annonce). */
+    lastPaired() { return lastPaired; },
   };
 }
 

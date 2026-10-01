@@ -1,5 +1,11 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('api', {
+  // Temps réel : prévenu à chaque modification des données (voir main.js).
+  onDataChanged: (cb) => {
+    const listener = (_e, version) => cb(version);
+    ipcRenderer.on('data:changed', listener);
+    return () => ipcRenderer.removeListener('data:changed', listener);
+  },
   license: {
     getStatus:       () => ipcRenderer.invoke('license:getStatus'),
     activateText:    (text) => ipcRenderer.invoke('license:activateText', text),
@@ -18,7 +24,12 @@ contextBridge.exposeInMainWorld('api', {
     startPairing:   () => ipcRenderer.invoke('station:startPairing'),
     cancelPairing:  () => ipcRenderer.invoke('station:cancelPairing'),
     listRegisters:  () => ipcRenderer.invoke('station:listRegisters'),
+    overview:       () => ipcRenderer.invoke('station:overview'),
     revokeRegister: (code) => ipcRenderer.invoke('station:revokeRegister', code),
+    reactivateRegister: (code) => ipcRenderer.invoke('station:reactivateRegister', code),
+    renameRegister: (code, name) => ipcRenderer.invoke('station:renameRegister', code, name),
+    setCurrentUser: (u) => ipcRenderer.invoke('station:setCurrentUser', u),
+    dataVersion:    () => ipcRenderer.invoke('station:dataVersion'),
   },
   register: {
     get:  () => ipcRenderer.invoke('register:get'),

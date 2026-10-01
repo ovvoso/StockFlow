@@ -9,7 +9,7 @@ const P = require('./pairing');
 const { DISCOVERY_PORT } = require('./config');
 const { DISCOVER_MESSAGE } = require('./server');
 
-const RPC_TIMEOUT_MS = 15000;
+const RPC_TIMEOUT_MS = 8000;
 
 /** Adresses de diffusion de chaque carte réseau (plus fiable que 255.255.255.255 seul). */
 function broadcastAddresses() {
@@ -136,7 +136,7 @@ async function pair({ host, port, code, name, machineId, version }) {
  * Transmet une action au Poste principal. Les erreurs réseau sont signalées par
  * err.code = 'PRINCIPAL_UNREACHABLE' (l'interface affiche « Poste principal injoignable »).
  */
-async function rpc(pairing, version, channel, args) {
+async function rpc(pairing, version, channel, args, user = null) {
   let r;
   try {
     r = await request({
@@ -145,7 +145,11 @@ async function rpc(pairing, version, channel, args) {
       path: '/rpc',
       ca: pairing.principal.certPem,
       pin: true,
-      headers: { Authorization: `Bearer ${pairing.token}`, 'X-StockFlow-Version': version },
+      headers: {
+        Authorization: `Bearer ${pairing.token}`,
+        'X-StockFlow-Version': version,
+        ...(user ? { 'X-StockFlow-User': encodeURIComponent(user) } : {}),
+      },
       body: { channel, args },
     });
   } catch (err) {

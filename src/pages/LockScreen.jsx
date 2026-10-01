@@ -18,7 +18,14 @@ export default function LockScreen({ currentUser, minutes, onUnlock, onSwitchUse
     if (!password.trim()) return;
     setLoading(true);
     setError('');
-    const r = await window.api.auth.verifyPassword(currentUser.username, password);
+    let r;
+    try {
+      r = await window.api.auth.verifyPassword(currentUser.username, password);
+    } catch {
+      setError('Poste principal injoignable. Réessayez dans un instant.');
+      setLoading(false);
+      return;
+    }
     if (r.success) {
       setPassword('');
       onUnlock();

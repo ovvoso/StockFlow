@@ -56,7 +56,15 @@ const RESERVED = {
 
 const STATUS_TTL_MS = 60 * 1000;
 
-function createGuardedIpc(ipcMain, licenseService, { getDefaultStoreId = () => null } = {}) {
+// Actions qui modifient les données : après leur succès, les écrans ouverts
+// (ce poste et les Caisses reliées) sont prévenus pour se mettre à jour.
+const MUTATION = /^(create|update|delete|toggle|set|save|restore|clear|seed|import|cancel|revoke|reactivate|rename|mark|setup|activate)/i;
+function isMutation(channel) {
+  const action = channel.split(':')[1] || '';
+  return MUTATION.test(action) && channel !== 'station:setCurrentUser';
+}
+
+function createGuardedIpc(ipcMain, licenseService, { getDefaultStoreId = () => null, onMutation = () => {} } = {}) {
   let cached = null;
   let cachedAt = 0;
 
@@ -79,24 +87,32 @@ function createGuardedIpc(ipcMain, licenseService, { getDefaultStoreId = () => n
 
   return {
     handle(channel, fn) {
+      // Signale les modifications réussies (voir MUTATION).
+      const notifying = isMutation(channel)
+        ? async (event, ...args) => {
+          const result = await fn(event, ...args);
+          if (result?.success !== false) onMutation(channel, event);
+          return result;
+        }
+        : fn;
       if (channel.startsWith('license:') || OPEN_CHANNELS.has(channel)) {
-        registry.set(channel, fn);
-        ipcMain.handle(channel, fn);
+        registry.set(channel, notifying);
+        ipcMain.handle(channel, notifying);
         return;
       }
       const reserved = RESERVED[channel];
       const guarded = async (event, ...args) => {
         if (!status().canAccess) throw new Error('LICENSE_REQUIRED');
         if (reserved && !hasFeature(reserved.feature)) {
-          if (reserved.filter) return reserved.filter(await fn(event, ...args));
+          if (reserved.filter) return reserved.filter(await notifying(event, ...args));
           if (reserved.toDefaultStore) {
             const [data, ...rest] = args;
-            return fn(event, { ...data, store_id: getDefaultStoreId() }, ...rest);
+            return notifying(event, { ...data, store_id: getDefaultStoreId() }, ...rest);
           }
           if (reserved.fallback) return reserved.fallback();
           throw new Error(`FEATURE_REQUIRED:${reserved.feature}`);
         }
-        return fn(event, ...args);
+        return notifying(event, ...args);
       };
       registry.set(channel, guarded);
       ipcMain.handle(channel, guarded);
@@ -114,4 +130,4 @@ function createGuardedIpc(ipcMain, licenseService, { getDefaultStoreId = () => n
   };
 }
 
-module.exports = { createGuardedIpc, RESERVED };
+module.exports = { createGuardedIpc, RESERVED, isMutation };

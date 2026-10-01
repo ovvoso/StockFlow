@@ -7,6 +7,7 @@ import { useDateFilter } from '../hooks/useDateFilter';
 import { fCurrency, fDate } from '../utils/format';
 import { useConfirm } from '../hooks/useConfirm';
 import { money, currencySymbol } from '../utils/money';
+import { useDataRefresh } from '../context/DataRefreshContext';
 
 const PAGE_SIZE = 20;
 
@@ -46,6 +47,7 @@ export default function PurchasesPage({ showToast, storeId }) {
   }, [getFilters, page]);
 
   useEffect(() => { load(); }, [load]);
+  useDataRefresh(load);
 
   // ── Panier d'achat ──────────────────────────────────────────
   function addToCart() {

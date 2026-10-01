@@ -82,9 +82,17 @@ async function startLocalEngine(station) {
     setSetting: (k, v) => db.setSetting(k, v),
   });
   // Tous les canaux métier passent par ce garde : sans licence valide, ils refusent.
+  // Temps réel : chaque modification réussie (sur ce poste ou une Caisse reliée)
+  // incrémente la version des données et prévient les fenêtres ouvertes.
+  let dataVersion = 0;
   const guardedIpc = createGuardedIpc(ipcMain, licenseService, {
     getDefaultStoreId: () => db.getDefaultStore()?.id ?? null,
+    onMutation: () => {
+      dataVersion += 1;
+      for (const w of BrowserWindow.getAllWindows()) w.webContents.send('data:changed', dataVersion);
+    },
   });
+  guardedIpc.handle('station:dataVersion', () => dataVersion);
   require('./handlers/license')(guardedIpc, licenseService, () => guardedIpc.invalidate());
 
   require('./handlers/auth')(guardedIpc, db, log, () => guardedIpc.status());

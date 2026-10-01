@@ -5,6 +5,7 @@ import {
 } from 'recharts';
 import StatCard from '../components/StatCard';
 import { money, currencySymbol } from '../utils/money';
+import { useDataRefresh } from '../context/DataRefreshContext';
 
 // Palette de secours pour les catégories sans couleur définie
 const CHART_PALETTE = [
@@ -35,6 +36,7 @@ export default function DashboardPage({ showToast, storeId, stores }) {
   }, [storeId]);
 
   useEffect(() => { load(); }, [load]);
+  useDataRefresh(load);
 
   async function handleSeed() {
     const r = await window.api.app.seed();

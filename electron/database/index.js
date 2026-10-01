@@ -318,6 +318,8 @@ function migrate() {
     last_seen_at TEXT,
     revoked_at TEXT
   )`);
+  if (!hasCol('linked_registers', 'last_user'))
+    db.run('ALTER TABLE linked_registers ADD COLUMN last_user TEXT DEFAULT NULL');
 
   const storeCount = queryOne('SELECT COUNT(*) as c FROM stores');
   if (storeCount && storeCount.c === 0) {

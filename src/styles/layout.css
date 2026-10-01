@@ -220,3 +220,76 @@
   padding: 10px 16px; text-align: center; font-size: 14px; font-weight: 600;
   background: var(--danger); color: #fff;
 }
+
+/* ── Écran Caisses ─────────────────────────────────────────── */
+.reg-kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 20px; }
+.reg-kpi {
+  display: flex; flex-direction: column; gap: 2px; padding: 16px 20px;
+  background: var(--bg-1); border: 1px solid var(--border); border-radius: var(--radius);
+}
+.reg-kpi__value { font-size: 26px; font-weight: 800; color: var(--text-1); }
+.reg-kpi__value small { font-size: 16px; color: var(--text-3); font-weight: 600; }
+.reg-kpi__label { font-size: 13px; color: var(--text-3); }
+
+.reg-layout { display: grid; grid-template-columns: 1fr 360px; gap: 18px; align-items: start; }
+@media (max-width: 1200px) { .reg-layout { grid-template-columns: 1fr; } }
+.reg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+
+.reg-card {
+  display: flex; flex-direction: column; gap: 12px; padding: 16px;
+  background: var(--bg-1); border: 1px solid var(--border); border-radius: var(--radius);
+}
+.reg-card--revoked { opacity: .55; }
+.reg-card--self { border-style: dashed; }
+.reg-card__head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.reg-card__code { font-family: 'JetBrains Mono', monospace; font-weight: 800; font-size: 15px; }
+.reg-card__name { flex: 1; min-width: 0; color: var(--text-2); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.reg-card__stats { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--text-2); }
+.reg-card__stats span { display: inline-flex; align-items: center; gap: 5px; }
+.reg-card__stats svg { color: var(--text-3); }
+.reg-card__revenue { font-size: 20px; font-weight: 800; color: var(--text-1); }
+
+.reg-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; display: inline-block; }
+.reg-dot--online { background: var(--success); box-shadow: 0 0 0 3px var(--success-bg); }
+.reg-dot--offline { background: var(--text-3); }
+.reg-dot--revoked { background: var(--danger); }
+.reg-dot--self { background: var(--accent); }
+.reg-dot--pulse { animation: regPulse 2s ease-in-out infinite; margin-right: 6px; }
+@keyframes regPulse { 50% { box-shadow: 0 0 0 6px transparent; } }
+
+.reg-menu { position: relative; }
+.reg-menu__btn {
+  display: flex; padding: 4px; background: none; border: none; border-radius: 6px;
+  color: var(--text-3); cursor: pointer;
+}
+.reg-menu__btn:hover { background: var(--bg-hover); color: var(--text-1); }
+.reg-menu__list {
+  position: absolute; right: 0; top: 28px; z-index: 20; min-width: 150px;
+  display: flex; flex-direction: column; padding: 4px;
+  background: var(--bg-1); border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--shadow-md);
+}
+.reg-menu__list button {
+  text-align: left; padding: 8px 10px; background: none; border: none; border-radius: 6px;
+  color: var(--text-1); font-family: inherit; font-size: 14px; cursor: pointer;
+}
+.reg-menu__list button:hover { background: var(--bg-hover); }
+.reg-menu__list .reg-menu__danger { color: var(--danger); }
+
+.reg-feed ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.reg-feed li { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border); }
+.reg-feed li:last-child { border-bottom: none; }
+.reg-feed .card__title { display: flex; align-items: center; }
+.reg-badge {
+  min-width: 34px; text-align: center; padding: 3px 6px; border-radius: 6px;
+  background: var(--accent-bg); color: var(--accent); font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 700;
+}
+.reg-badge--muted { background: var(--bg-2); color: var(--text-3); }
+.reg-feed__main { flex: 1; display: flex; flex-direction: column; min-width: 0; font-size: 13px; }
+.reg-feed__main small, .reg-feed__right small { color: var(--text-3); font-size: 12px; }
+.reg-feed__right { display: flex; flex-direction: column; align-items: flex-end; font-size: 14px; }
+
+.reg-empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 48px 24px; }
+.reg-empty__icon { color: var(--accent); }
+.reg-empty h2 { margin: 0; font-size: 20px; }
+.reg-empty p { margin: 0 0 8px; color: var(--text-2); max-width: 460px; }
+.pairing-code__manual summary { cursor: pointer; font-size: 13px; color: var(--text-3); }

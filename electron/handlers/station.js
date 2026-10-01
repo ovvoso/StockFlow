@@ -34,6 +34,8 @@ function registerCommon(ipcMain, { station, app }) {
   ipcMain.handle('station:setLocal', (_e, key, value) => station.setLocal(key, value));
 
   ipcMain.handle('station:discover', () => client.discover());
+  // Sur une Caisse reliée, ce canal est fourni par linkedRegister (caissier transmis).
+  if (station.getRole() !== 'register') ipcMain.handle('station:setCurrentUser', () => {});
 
   ipcMain.handle('station:pair', async (_e, { host, port, code, name }) => {
     try {
@@ -95,6 +97,13 @@ function registerPrincipal(guardedIpc, { db, log, station, app }) {
   });
   guardedIpc.handle('station:cancelPairing', () => { server?.cancelPairing(); return { success: true }; });
   guardedIpc.handle('station:listRegisters', () => db.listLinkedRegisters());
+  guardedIpc.handle('station:overview', () => ({ role: station.getRole(), lastPaired: server?.lastPaired() || null, ...db.getRegistersOverview() }));
+  guardedIpc.handle('station:reactivateRegister', (_e, code) => {
+    const r = db.reactivateLinkedRegister(code);
+    if (r.success) log('update', 'settings', `Caisse reliée ${code} réactivée`);
+    return r;
+  });
+  guardedIpc.handle('station:renameRegister', (_e, code, name) => db.renameLinkedRegister(code, name));
   guardedIpc.handle('station:revokeRegister', (_e, code) => {
     const r = db.revokeLinkedRegister(code);
     if (r.success) log('delete', 'settings', `Caisse reliée ${code} révoquée`);

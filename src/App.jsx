@@ -17,6 +17,7 @@ import RolePage from './pages/RolePage';
 import PairingPage from './pages/PairingPage';
 import LinkErrorPage from './pages/LinkErrorPage';
 import { StationProvider, useStation } from './context/StationContext';
+import { DataRefreshProvider } from './context/DataRefreshContext';
 import { setCurrency } from './utils/money';
 import { LOCK_DELAY_SETTING, LOCK_DELAY_EVENT, parseLockDelay } from './utils/lockDelay';
 import LoginPage from './pages/LoginPage';
@@ -34,6 +35,7 @@ import SettingsPage from './pages/SettingsPage';
 import ExportsPage from './pages/ExportsPage';
 import ReportsPage from './pages/ReportsPage';
 import POSPage from './pages/POSPage';
+import RegistersPage from './pages/RegistersPage';
 import Sidebar from './components/Sidebar';
 import Toast from './components/Toast';
 
@@ -105,6 +107,7 @@ function AppLayout({ onLock }) {
     users:      <UsersPage      showToast={showToast} />,
     exports:    <ExportsPage    showToast={showToast} />,
     reports:    <ReportsPage    showToast={showToast} />,
+    registers:  <RegistersPage  showToast={showToast} />,
     settings:   <SettingsPage   showToast={showToast} stores={stores} reloadStores={loadStores} />,
   };
 
@@ -301,9 +304,11 @@ function AppRoot() {
   return (
     <StationProvider station={station}>
       <LicenseProvider status={license} refresh={refreshLicense}>
-        <AuthProvider>
-          <AuthGate />
-        </AuthProvider>
+        <DataRefreshProvider>
+          <AuthProvider>
+            <AuthGate />
+          </AuthProvider>
+        </DataRefreshProvider>
       </LicenseProvider>
     </StationProvider>
   );

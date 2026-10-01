@@ -58,6 +58,12 @@ function createStationConfig({ userDataDir, safeStorage }) {
       write({ ...(local ? { local } : {}), roleChoicePending: true });
     },
 
+    /** Le Poste principal a changé d'adresse sur le réseau (ex. après une coupure). */
+    updatePrincipalHost(host) {
+      const data = read();
+      if (data.principal) { data.principal.host = host; write(data); }
+    },
+
     getPairing() {
       const data = read();
       if (data.role !== 'register' || !data.principal || !data.token) return null;

@@ -27,6 +27,7 @@ let server;
 let principal;
 let pairing;
 let guarded;
+let mutations = 0;
 
 function licensed(type) {
   return { canAccess: true, license: { type, features: featuresFor(type) } };
@@ -41,7 +42,11 @@ test.before(async () => {
 
   principal = { status: licensed('entreprise') };
   const fakeIpc = { handle: () => {} };
-  guarded = createGuardedIpc(fakeIpc, { getStatus: () => principal.status }, { getDefaultStoreId: () => db.getDefaultStore()?.id });
+  guarded = createGuardedIpc(fakeIpc, { getStatus: () => principal.status }, {
+    getDefaultStoreId: () => db.getDefaultStore()?.id,
+    onMutation: () => { mutations += 1; },
+  });
+  guarded.handle('station:dataVersion', () => mutations);
   const log = () => {};
   for (const h of ['auth', 'products', 'sales', 'settings', 'company', 'register', 'stores', 'promotions', 'clients']) {
     require(`../handlers/${h}`)(guarded, db, log, () => principal.status);
@@ -116,4 +121,33 @@ test('version différente, licence sans caisses reliées, caisse révoquée : re
 test('Poste principal injoignable : erreur explicite', async () => {
   const away = { ...pairing, principal: { ...pairing.principal, port: PORT + 50 } };
   await assert.rejects(client.rpc(away, VERSION, 'products:getAll', []), /PRINCIPAL_UNREACHABLE/);
+});
+
+test('ré-appairage du même PC : il reprend son code et est réactivé', async () => {
+  const { code } = server.startPairing();
+  const again = await client.pair({ host: '127.0.0.1', port: PORT, code, name: 'Caisse 2 bis', machineId: 'SF-X', version: VERSION });
+  assert.equal(again.register.code, 'C2', 'pas de doublon C3');
+  const reg = db.listLinkedRegisters().find((x) => x.code === 'C2');
+  assert.equal(reg.revoked_at, null);
+  assert.equal(db.listLinkedRegisters().length, 1);
+  pairing = again;
+});
+
+test('révoquée puis réactivée : la caisse refonctionne sans nouvel appairage', async () => {
+  db.revokeLinkedRegister('C2');
+  await assert.rejects(client.rpc(pairing, VERSION, 'products:getAll', []), /REGISTER_REVOKED/);
+  assert.equal(db.reactivateLinkedRegister('C2').success, true);
+  assert.ok(Array.isArray(await client.rpc(pairing, VERSION, 'products:getAll', [])));
+});
+
+test('temps réel : la vente d’une caisse est signalée, et le caissier est connu du Poste principal', async () => {
+  const before = await client.rpc(pairing, VERSION, 'station:dataVersion', []);
+  const riz = (await client.rpc(pairing, VERSION, 'products:getAll', [])).find((p) => p.name === 'Riz 5kg');
+  await client.rpc(pairing, VERSION, 'sales:create', [{ items: [{ product_id: riz.id, quantity: 1 }] }], 'Awa');
+  // Comme une vraie caisse : le caissier connecté accompagne chaque appel.
+  assert.equal(await client.rpc(pairing, VERSION, 'station:dataVersion', [], 'Awa'), before + 1);
+  const reg = db.getRegistersOverview().registers.find((x) => x.code === 'C2');
+  assert.equal(reg.last_user, 'Awa');
+  assert.equal(reg.online, 1);
+  assert.ok(db.getRegistersOverview().feed.some((f) => f.register_code === 'C2'));
 });

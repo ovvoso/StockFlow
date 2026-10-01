@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import ConfirmModal from '../components/ConfirmModal';
 import { useAuth } from '../context/AuthContext';
 import { useConfirm } from '../hooks/useConfirm';
+import { useDataRefresh } from '../context/DataRefreshContext';
 
 const CATEGORIES = [
   { value: 'all',      label: 'Tout',          icon: '◈' },
@@ -65,6 +66,7 @@ export default function ActivityLogPage({ showToast }) {
   }, [filterCat, search, filterDate, page]);
 
   useEffect(() => { load(); }, [load]);
+  useDataRefresh(load);
 
   // Reset page when filters change
   useEffect(() => { setPage(0); }, [filterCat, search, filterDate]);

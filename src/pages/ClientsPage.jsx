@@ -5,6 +5,7 @@ import Pagination from '../components/Pagination';
 import { useAuth } from '../context/AuthContext';
 import { fDate } from '../utils/format';
 import { useConfirm } from '../hooks/useConfirm';
+import { useDataRefresh } from '../context/DataRefreshContext';
 
 const PAGE_SIZE = 20;
 
@@ -26,6 +27,7 @@ export default function ClientsPage({ showToast }) {
     setLoading(false);
   }, []);
   useEffect(() => { load(); }, [load]);
+  useDataRefresh(load);
 
   function openCreate() { setEditing(null); setForm({ name: '', phone: '' }); setModalOpen(true); }
   function openEdit(c) { setEditing(c); setForm({ name: c.name, phone: c.phone || '' }); setModalOpen(true); }

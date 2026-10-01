@@ -4,6 +4,7 @@ import AppLogo from '../components/AppLogo';
 import { money, currencySymbol } from '../utils/money';
 import { LockIcon } from '../components/Sidebar';
 import { formatTicket } from '../../shared/ticket';
+import { useDataRefresh } from '../context/DataRefreshContext';
 
 export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel = 'Quitter la caisse (F10)' }) {
   const { user } = useAuth();
@@ -38,6 +39,7 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
   }, []);
 
   useEffect(() => { load(); }, [load]);
+  useDataRefresh(load);
 
   // Focus barcode field on mount
   useEffect(() => {

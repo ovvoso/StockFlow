@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { fCurrency } from '../utils/format';
 import { useConfirm } from '../hooks/useConfirm';
 import { money, currencySymbol } from '../utils/money';
+import { useDataRefresh } from '../context/DataRefreshContext';
 
 const EMPTY = { name: '', price: 0, cost_price: 0, quantity: 0, alert_threshold: 5, category_id: '', barcode: '', tax_mode: 'ttc' };
 const CAT_COLORS = ['#e8a838','#42a5f5','#3dd68c','#ef5350','#f0b429','#e040fb','#26c6da','#ff7043','#ab47bc','#66bb6a'];
@@ -57,6 +58,7 @@ export default function ProductsPage({ showToast }) {
   }, [search, filterCat]);
 
   useEffect(() => { load(); }, [load]);
+  useDataRefresh(load);
 
   // ── Barcode scan listener (USB scanners type as keyboard) ──
   useEffect(() => {
