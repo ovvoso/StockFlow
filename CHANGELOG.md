@@ -1,0 +1,32 @@
+# Historique des versions — StockFlow
+
+## 3.0.0 — 2026-10-01
+
+### Changements importants
+
+- Une licence OVOSO est désormais nécessaire pour utiliser StockFlow : elle s'active au premier démarrage
+
+### Nouveautés
+
+- Mise à jour automatique des caisses reliées
+- Versions automatiques et mise à jour des caisses par le Poste principal
+- Réglages du Mode Caisse et alerte « stock incohérent »
+- Nombre de caisses reliées inscrit dans la licence
+- Écran Caisses en direct, temps réel et liaison robuste
+- Caisses reliées à un Poste principal (étape 1 : rôles et appairage)
+- Notion de Caisse et numéro de ticket par caisse
+- Moteur de base de données better-sqlite3
+- Verrouillage immédiat et affichage des mots de passe
+- Fonctionnalités par licence Standard / Pro / Entreprise
+- Verrou d'inactivité réglable et changement d'utilisateur
+- Profil entreprise, devise réglable et en-têtes des documents
+- Licence OVOSO, CGU versionnées et icône StockFlow
+
+### Corrections
+
+- Seule une ligne « BREAKING CHANGE: » marque un changement majeur
+- Publication non bloquée par les fichiers non suivis par Git
+- Verrou visible en Mode Caisse et multi-boutiques après changement de licence
+- Verrou d'inactivité fiable après mise en veille
+- Embarquer shared/ dans l'exe (devise partagée)
+
