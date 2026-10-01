@@ -36,7 +36,7 @@ module.exports = function register(ipcMain, db) {
   ipcMain.handle('drive:restore', async (_e, fileId) => {
     try {
       return await drive.downloadAndRestore(
-        fileId, db.getDbPath(), () => db.reloadDb(),
+        fileId, db.getDbPath(), (src, opts) => db.replaceDatabase(src, opts),
         get, set, p => backup.autoBackup(p),
       );
     } catch (err) { return { success: false, error: err.message }; }

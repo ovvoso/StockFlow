@@ -347,7 +347,7 @@ async function listBackups(getSetting, setSetting) {
 // ─────────────────────────────────────────────────────────────
 //  TÉLÉCHARGER + RESTAURER
 // ─────────────────────────────────────────────────────────────
-async function downloadAndRestore(fileId, dbPath, reloadDbFn, getSetting, setSetting, autoBackupFn) {
+async function downloadAndRestore(fileId, dbPath, replaceDbFn, getSetting, setSetting, autoBackupFn) {
   const token   = await getValidToken(getSetting, setSetting);
   const tmpPath = dbPath + '.drive_tmp';
   if (autoBackupFn) autoBackupFn(dbPath);
@@ -363,8 +363,7 @@ async function downloadAndRestore(fileId, dbPath, reloadDbFn, getSetting, setSet
     fs.unlinkSync(tmpPath);
     throw new Error('Fichier Drive invalide');
   }
-  fs.renameSync(tmpPath, dbPath);
-  await reloadDbFn();
+  await replaceDbFn(tmpPath, { move: true });
   return { success: true };
 }
 

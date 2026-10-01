@@ -151,7 +151,7 @@ function listAutoBackups() {
 // =============================================================
 //  RESTAURATION DEPUIS UN FICHIER
 // =============================================================
-async function restoreFromFile(dbPath, reloadDbFn) {
+async function restoreFromFile(dbPath, replaceDbFn) {
   const { filePaths } = await dialog.showOpenDialog({
     title: 'Sélectionner une sauvegarde à restaurer',
     filters: [
@@ -183,11 +183,8 @@ async function restoreFromFile(dbPath, reloadDbFn) {
   autoBackup(dbPath);
 
   try {
-    // Copier le fichier de restauration
-    fs.copyFileSync(sourcePath, dbPath);
-
-    // Recharger la BDD en mémoire
-    await reloadDbFn();
+    // Fermer la base, la remplacer par la sauvegarde, la rouvrir
+    await replaceDbFn(sourcePath);
 
     const info = fs.statSync(dbPath);
     return {
@@ -203,7 +200,7 @@ async function restoreFromFile(dbPath, reloadDbFn) {
 // =============================================================
 //  RESTAURATION DEPUIS UN AUTO-BACKUP
 // =============================================================
-async function restoreFromAutoBackup(backupPath, dbPath, reloadDbFn) {
+async function restoreFromAutoBackup(backupPath, dbPath, replaceDbFn) {
   if (!fs.existsSync(backupPath)) {
     return { success: false, error: 'Fichier de sauvegarde introuvable' };
   }
@@ -212,8 +209,7 @@ async function restoreFromAutoBackup(backupPath, dbPath, reloadDbFn) {
   autoBackup(dbPath);
 
   try {
-    fs.copyFileSync(backupPath, dbPath);
-    await reloadDbFn();
+    await replaceDbFn(backupPath);
 
     return {
       success: true,
