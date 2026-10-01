@@ -1,5 +1,15 @@
 # Historique des versions — StockFlow
 
+## 3.1.0 — 2026-10-01
+
+### Nouveautés
+
+- Clôture de caisse, moyens de paiement et ticket Z
+
+### Corrections
+
+- Fil « Ventes en direct » limité à la journée et à hauteur fixe
+
 ## 3.0.2 — 2026-10-01
 
 ### Corrections
