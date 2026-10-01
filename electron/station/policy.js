@@ -33,6 +33,8 @@ const READABLE_SETTINGS = new Set([
   'lock_delay_minutes',
   'tva_enabled',
   'tva_rate',
+  'register_ask_client',
+  'sell_beyond_stock',
 ]);
 
 function isAllowed(channel, args = []) {

@@ -42,10 +42,14 @@ function createSale({ client_id, items, created_by, discount_type, discount_valu
   const tvaEnabled = getSetting('tva_enabled') === '1';
   const tvaRate = tvaEnabled ? Number(getSetting('tva_rate') || 0) : 0;
 
+  // Vente au-delà du stock affiché (réglage, activé par défaut) : le client est en
+  // caisse avec l'article en main, c'est le stock du logiciel qui est faux. La vente
+  // passe et une alerte « stock incohérent » est créée (voir notifications.js).
+  const sellBeyondStock = getSetting('sell_beyond_stock') !== '0';
   for (const item of items) {
     const p = queryOne('SELECT * FROM products WHERE id = ?', [item.product_id]);
     if (!p) return { success: false, error: `Produit ID ${item.product_id} introuvable` };
-    if (p.quantity < item.quantity)
+    if (p.quantity < item.quantity && !sellBeyondStock)
       return { success: false, error: `Stock insuffisant pour "${p.name}" (dispo: ${p.quantity})` };
   }
 
