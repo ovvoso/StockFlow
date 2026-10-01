@@ -19,6 +19,7 @@ const db = require('../database');
 const { createGuardedIpc } = require('../license/ipcGuard');
 const { featuresFor } = require('../../shared/features');
 const { createPrincipalServer } = require('./server');
+const { createUpdateStore } = require('./updates');
 const client = require('./client');
 
 const PORT = 47900;
@@ -28,6 +29,7 @@ let principal;
 let pairing;
 let guarded;
 let mutations = 0;
+let updates;
 
 function licensed(type, maxLinkedRegisters = 5) {
   return { canAccess: true, license: { type, features: featuresFor(type), maxLinkedRegisters } };
@@ -54,7 +56,8 @@ test.before(async () => {
   require('../handlers/exports')(guarded, db, log, {}, {});
   guarded.handle('license:getStatus', () => principal.status);
 
-  server = createPrincipalServer({ db, guardedIpc: guarded, certDir: path.join(userData, 'station'), appVersion: VERSION, port: PORT, discoveryPort: PORT + 1 });
+  updates = createUpdateStore(path.join(userData, 'station', 'update'));
+  server = createPrincipalServer({ db, guardedIpc: guarded, certDir: path.join(userData, 'station'), appVersion: VERSION, port: PORT, discoveryPort: PORT + 1, updates });
   await server.start();
 });
 
@@ -167,4 +170,34 @@ test('nombre de caisses de la licence : appairage refusé au-delà, sauf pour un
   pairing = again;
   principal.status = licensed('entreprise');
   guarded.invalidate();
+});
+
+test('mise à jour : déposée sur le Poste principal, téléchargée et vérifiée par une caisse d’une autre version', async () => {
+  const src = path.join(userData, `StockFlow-Setup-${VERSION}.exe`);
+  fs.writeFileSync(src, Buffer.alloc(300000, 7));
+  const wrong = path.join(userData, 'StockFlow-Setup-1.0.0.exe');
+  fs.writeFileSync(wrong, 'x');
+  assert.equal((await updates.publish(wrong, VERSION)).success, false, 'pas d’installateur d’une autre version');
+  assert.equal((await updates.publish(src, VERSION)).success, true);
+
+  // La caisse a une autre version : ses actions sont refusées, mais la mise à jour lui est accessible.
+  await assert.rejects(client.rpc(pairing, '1.0.0', 'products:getAll', []), /VERSION_MISMATCH/);
+  const info = await client.updateInfo(pairing);
+  assert.equal(info.version, VERSION);
+
+  const dest = path.join(userData, 'telechargee.exe');
+  let last = 0;
+  await client.downloadUpdate(pairing, dest, info, (p) => { last = p; });
+  assert.deepEqual(fs.readFileSync(dest), fs.readFileSync(src));
+  assert.equal(last, 1);
+
+  // Fichier altéré (empreinte différente) : refusé et supprimé.
+  await assert.rejects(client.downloadUpdate(pairing, dest, { ...info, sha256: 'f'.repeat(64) }), /altéré/);
+  assert.equal(fs.existsSync(dest), false);
+});
+
+test('mise à jour : refusée à une caisse révoquée', async () => {
+  db.revokeLinkedRegister('C2');
+  assert.equal(await client.updateInfo(pairing), null);
+  db.reactivateLinkedRegister('C2');
 });

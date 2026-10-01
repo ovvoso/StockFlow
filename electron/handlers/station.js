@@ -7,6 +7,7 @@
 const os = require('os');
 const client = require('../station/client');
 const { createPrincipalServer } = require('../station/server');
+const { createUpdateStore } = require('../station/updates');
 const { getMachineId } = require('../license/machine');
 
 function localAddresses() {
@@ -26,6 +27,7 @@ function registerCommon(ipcMain, { station, app }) {
       register: pairing?.register || null,
       addresses: localAddresses(),
       hostname: os.hostname(),
+      appVersion: app.getVersion(),
     };
   });
 
@@ -63,12 +65,14 @@ function registerCommon(ipcMain, { station, app }) {
 
 function registerPrincipal(guardedIpc, { db, log, station, app }) {
   let server = null;
+  const updates = createUpdateStore(require('path').join(app.getPath('userData'), 'station', 'update'));
   const ensureServer = () => {
     if (!server) {
       server = createPrincipalServer({
         db, guardedIpc, log,
         certDir: require('path').join(app.getPath('userData'), 'station'),
         appVersion: app.getVersion(),
+        updates,
       });
     }
     return server;
@@ -94,6 +98,20 @@ function registerPrincipal(guardedIpc, { db, log, station, app }) {
     if (station.getRole() !== 'principal') return { success: false, error: 'Ce poste n\'est pas un Poste principal.' };
     if (!guardedIpc.hasFeature('linkedRegisters')) return { success: false, error: 'FEATURE_REQUIRED:linkedRegisters' };
     return { success: true, ...ensureServer().startPairing(), addresses: localAddresses() };
+  });
+  // Mise à jour des caisses : installateur de la version de ce poste, choisi par le Super Admin.
+  guardedIpc.handle('station:updatePackage', () => ({ appVersion: app.getVersion(), update: updates.info() }));
+  guardedIpc.handle('station:publishUpdate', async (e) => {
+    const { dialog, BrowserWindow } = require('electron');
+    const pick = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
+      title: 'Installateur StockFlow pour les caisses',
+      properties: ['openFile'],
+      filters: [{ name: 'Installateur StockFlow', extensions: ['exe'] }],
+    });
+    if (pick.canceled || !pick.filePaths?.length) return { success: false, canceled: true };
+    const r = await updates.publish(pick.filePaths[0], app.getVersion());
+    if (r.success) log('update', 'settings', `Mise à jour ${r.update.version} déposée pour les caisses`);
+    return r;
   });
   guardedIpc.handle('station:cancelPairing', () => { server?.cancelPairing(); return { success: true }; });
   guardedIpc.handle('station:listRegisters', () => db.listLinkedRegisters());

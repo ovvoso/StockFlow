@@ -80,7 +80,17 @@ export default function RegistersPage({ showToast }) {
   const [upgrade, setUpgrade] = useState(false);
   const [renaming, setRenaming] = useState(null);
 
+  const [pkg, setPkg] = useState(null);
   const load = useCallback(async () => setData(await window.api.station.overview()), []);
+  useEffect(() => { if (isSuperAdmin) window.api.station.updatePackage().then(setPkg); }, [isSuperAdmin]);
+
+  async function publishUpdate() {
+    const r = await window.api.station.publishUpdate();
+    if (r.canceled) return;
+    if (!r.success) { showToast(r.error, 'error'); return; }
+    setPkg((p) => ({ ...p, update: r.update }));
+    showToast(`Les caisses peuvent se mettre à jour en ${r.update.version}`, 'success');
+  }
   useEffect(() => { load(); }, [load]);
   useDataRefresh(load);
   // L'état « en ligne » dépend du temps : rafraîchi régulièrement même sans vente.
@@ -232,6 +242,18 @@ export default function RegistersPage({ showToast }) {
             ))}
           </ul>
         </div>
+        {isSuperAdmin && pkg && (
+          <div className="card reg-update">
+            {pkg.update?.version === pkg.appVersion ? (
+              <span className="reg-update__ok">✓ Mise à jour {pkg.appVersion} prête pour les caisses</span>
+            ) : (
+              <>
+                <span>Mise à jour des caisses : déposez l'installateur <strong>{pkg.appVersion}</strong></span>
+                <button type="button" className="btn btn--ghost" onClick={publishUpdate}>Choisir…</button>
+              </>
+            )}
+          </div>
+        )}
       </div>
 
       {pairing && (

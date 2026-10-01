@@ -39,6 +39,31 @@ function startLinkedRegister(ipcMain, { station, app, receipt }) {
 
   ipcMain.handle('station:setCurrentUser', (_e, username) => { currentUser = username || null; });
 
+  // Mise à jour depuis le Poste principal (version différente) : téléchargée,
+  // vérifiée, installée en silence, puis StockFlow redémarre dans la nouvelle version.
+  ipcMain.handle('station:updateInfo', async () => {
+    try {
+      const info = await client.updateInfo(pairing);
+      return { currentVersion: version, update: info };
+    } catch {
+      return { currentVersion: version, update: null };
+    }
+  });
+  ipcMain.handle('station:installUpdate', async (e) => {
+    const info = await client.updateInfo(pairing);
+    if (!info) return { success: false, error: 'Aucune mise à jour déposée sur le Poste principal.' };
+    const dest = require('path').join(require('os').tmpdir(), `StockFlow-Setup-${info.version}.exe`);
+    try {
+      await client.downloadUpdate(pairing, dest, info, (p) => e.sender.send('station:updateProgress', p));
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+    const { spawn } = require('child_process');
+    spawn(dest, ['/S', '--force-run'], { detached: true, stdio: 'ignore' }).unref();
+    setTimeout(() => app.quit(), 500);
+    return { success: true };
+  });
+
   const LOCAL = new Set(['settings:get', 'receipt:data']);
   for (const channel of REGISTER_CHANNELS) {
     if (LOCAL.has(channel)) continue;

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import Modal from '../Modal';
 import CguText from './CguText';
 import { useLicense } from '../../context/LicenseContext';
+import { useStation } from '../../context/StationContext';
 import MachineIdBox from './MachineIdBox';
 import LicenseImport from './LicenseImport';
 import { formatDate, daysText } from './licenseText';
@@ -9,6 +10,7 @@ import { formatDate, daysText } from './licenseText';
 // Paramètres > Licence (Super Admin) : détail de la licence et renouvellement.
 export default function LicenseSection({ showToast }) {
   const { status, refresh } = useLicense();
+  const { appVersion } = useStation();
   const [renewing, setRenewing] = useState(false);
   const [cguOpen, setCguOpen]   = useState(false);
   const [cgu, setCgu]           = useState({ version: null, acceptedAt: null });
@@ -38,6 +40,7 @@ export default function LicenseSection({ showToast }) {
 
       <dl className="lic-details">
         <dt>Type</dt><dd><span className="lic-type">{license.typeLabel}</span></dd>
+        {appVersion && (<><dt>Version de StockFlow</dt><dd className="mono">{appVersion}</dd></>)}
         <dt>Titulaire</dt><dd>{license.licensedTo}{license.company ? ` — ${license.company}` : ''}</dd>
         <dt>Fin de validité</dt>
         <dd className={expiry.status === 'expiring_soon' ? 'lic-details--warn' : ''}>{endText}</dd>

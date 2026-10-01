@@ -163,4 +163,45 @@ async function rpc(pairing, version, channel, args, user = null) {
   return r.json.result;
 }
 
-module.exports = { discover, pair, rpc, broadcastAddresses };
+/** Mise à jour déposée sur le Poste principal : { version, size, sha256 } ou null. */
+async function updateInfo(pairing) {
+  const r = await request({
+    host: pairing.principal.host, port: pairing.principal.port, path: '/update/info', method: 'GET',
+    ca: pairing.principal.certPem, pin: true, headers: { Authorization: `Bearer ${pairing.token}` },
+  });
+  return r.status === 200 ? r.json.result : null;
+}
+
+/**
+ * Télécharge l'installateur depuis le Poste principal (liaison épinglée) et vérifie
+ * son empreinte : un fichier altéré en route n'est jamais lancé.
+ */
+function downloadUpdate(pairing, dest, expected, onProgress = () => {}) {
+  const fs = require('fs');
+  const crypto = require('crypto');
+  return new Promise((resolve, reject) => {
+    const req = https.request({
+      host: pairing.principal.host, port: pairing.principal.port, path: '/update/download', method: 'GET',
+      ca: pairing.principal.certPem, checkServerIdentity: () => undefined,
+      headers: { Authorization: `Bearer ${pairing.token}` },
+    }, (res) => {
+      if (res.statusCode !== 200) { res.resume(); reject(new Error('Mise à jour indisponible sur le Poste principal.')); return; }
+      const hash = crypto.createHash('sha256');
+      const out = fs.createWriteStream(dest);
+      let received = 0;
+      res.on('data', (chunk) => { hash.update(chunk); received += chunk.length; onProgress(received / expected.size); });
+      res.pipe(out);
+      out.on('finish', () => {
+        if (hash.digest('hex') !== expected.sha256) {
+          fs.rmSync(dest, { force: true });
+          reject(new Error('Fichier de mise à jour altéré : installation annulée.'));
+        } else resolve(dest);
+      });
+      res.on('error', reject);
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+module.exports = { discover, pair, rpc, updateInfo, downloadUpdate, broadcastAddresses };

@@ -63,7 +63,7 @@ function send(res, status, body) {
  * @param {string} deps.appVersion  version exigée des caisses
  * @param {Function} deps.log       journal d'activité
  */
-function createPrincipalServer({ db, guardedIpc, certDir, appVersion, log = () => {}, port = HTTPS_PORT, discoveryPort = DISCOVERY_PORT }) {
+function createPrincipalServer({ db, guardedIpc, certDir, appVersion, log = () => {}, port = HTTPS_PORT, discoveryPort = DISCOVERY_PORT, updates = null }) {
   const tls = loadOrCreateCertificate(certDir);
   const fingerprint = P.certFingerprint(tls.cert);
   const limiter = createLoginLimiter();
@@ -105,11 +105,27 @@ function createPrincipalServer({ db, guardedIpc, certDir, appVersion, log = () =
     });
   }
 
-  async function handleRpc(req, res) {
+  /** Caisse appairée et non révoquée qui présente sa clé, ou null. */
+  function authenticate(req) {
     const auth = String(req.headers.authorization || '');
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
     const reg = token ? db.findLinkedRegisterByTokenHash(P.hashToken(token)) : null;
-    if (!reg || reg.revoked_at) return send(res, 401, { error: 'Caisse non reconnue ou révoquée par le Poste principal.', code: 'REGISTER_REVOKED' });
+    return reg && !reg.revoked_at ? reg : null;
+  }
+
+  // Mise à jour : accessible à une caisse de version différente (c'est tout l'objet).
+  function handleUpdate(req, res, download) {
+    if (!authenticate(req)) return send(res, 401, { error: 'Caisse non reconnue ou révoquée.', code: 'REGISTER_REVOKED' });
+    const info = updates?.info();
+    if (!info) return send(res, 404, { error: 'Aucune mise à jour déposée sur le Poste principal.' });
+    if (!download) return send(res, 200, { result: info });
+    res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': info.size });
+    return fs.createReadStream(updates.filePath()).pipe(res);
+  }
+
+  async function handleRpc(req, res) {
+    const reg = authenticate(req);
+    if (!reg) return send(res, 401, { error: 'Caisse non reconnue ou révoquée par le Poste principal.', code: 'REGISTER_REVOKED' });
     if (req.headers['x-stockflow-version'] !== appVersion) {
       return send(res, 409, { error: `Mettez cette caisse à jour : le Poste principal est en version ${appVersion}.`, code: 'VERSION_MISMATCH' });
     }
@@ -148,6 +164,8 @@ function createPrincipalServer({ db, guardedIpc, certDir, appVersion, log = () =
       if (req.method === 'GET' && req.url === '/ping') return send(res, 200, { app: 'stockflow', name: principalName(), version: appVersion });
       if (req.method === 'POST' && req.url === '/pair') return await handlePair(req, res);
       if (req.method === 'POST' && req.url === '/rpc') return await handleRpc(req, res);
+      if (req.method === 'GET' && req.url === '/update/info') return handleUpdate(req, res, false);
+      if (req.method === 'GET' && req.url === '/update/download') return handleUpdate(req, res, true);
       return send(res, 404, { error: 'Introuvable' });
     } catch (err) {
       return send(res, 400, { error: err.message });

@@ -8,6 +8,11 @@ Logiciel desktop (Electron + React) de gestion de stock et de caisse, édité pa
 - **Vocabulaire du domaine** (Licence, Essai, Boutique, Profil entreprise…) : [CONTEXT.md](CONTEXT.md). Emploie ces termes dans le code, l'interface et les messages.
 - **Décisions d'architecture** déjà prises et leurs raisons : [docs/adr/](docs/adr/).
 
+## Commits et versions
+
+- Messages de commit : `feat: …` (fonctionnalité), `fix: …` (correction), `feat!: …` ou pied `BREAKING CHANGE: …` (casse l'existant pour l'utilisateur). Ils décident du numéro de version.
+- `npm run build` publie la version si des commits le justifient (`scripts/release.js` : package.json, CHANGELOG.md, étiquette `vX.Y.Z`) ; les Caisses reliées exigent la même version que le Poste principal.
+
 ## Repères
 
 - Moteur Electron dans `electron/`, interface React dans `src/`, code partagé entre les deux dans `shared/` (embarqué dans l'exe via `build.files` de `package.json`).
