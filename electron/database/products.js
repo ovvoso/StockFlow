@@ -1,4 +1,5 @@
 const { getDb, save, queryAll, queryOne, run, lastId } = require('./db');
+const { normalizeBarcode } = require('../../shared/barcode');
 
 function getAllProducts() {
   return queryAll(`
@@ -18,6 +19,7 @@ function getProductById(id) {
 }
 
 function getProductByBarcode(barcode) {
+  barcode = normalizeBarcode(barcode);
   if (!barcode) return null;
   return queryOne(`
     SELECT p.*, c.name as category_name, c.color as category_color
@@ -30,7 +32,7 @@ function createProduct({ name, price, cost_price, quantity, alert_threshold, cat
   try {
     getDb().run(
       'INSERT INTO products (name, price, cost_price, quantity, alert_threshold, category_id, barcode, tax_mode) VALUES (?,?,?,?,?,?,?,?)',
-      [name, price || 0, cost_price || 0, quantity || 0, alert_threshold ?? 5, category_id || null, barcode || '', tax_mode || 'ttc']
+      [name, price || 0, cost_price || 0, quantity || 0, alert_threshold ?? 5, category_id || null, normalizeBarcode(barcode), tax_mode || 'ttc']
     );
     save();
     return { success: true, id: lastId() };
@@ -41,7 +43,7 @@ function updateProduct(id, data) {
   const allowed = ['name', 'price', 'cost_price', 'quantity', 'alert_threshold', 'category_id', 'barcode', 'tax_mode'];
   const fields = [], values = [];
   for (const [k, v] of Object.entries(data)) {
-    if (allowed.includes(k)) { fields.push(`${k} = ?`); values.push(v); }
+    if (allowed.includes(k)) { fields.push(`${k} = ?`); values.push(k === 'barcode' ? normalizeBarcode(v) : v); }
   }
   if (!fields.length) return { success: false };
   fields.push("updated_at = datetime('now')");
@@ -83,7 +85,15 @@ function getProductsForExport() {
   `);
 }
 
+/** Codes-barres saisis avec un scanner en AZERTY (« (àààà… ») : remis en chiffres. */
+function normalizeStoredBarcodes() {
+  for (const p of queryAll("SELECT id, barcode FROM products WHERE barcode IS NOT NULL AND barcode <> ''")) {
+    const fixed = normalizeBarcode(p.barcode);
+    if (fixed !== p.barcode) getDb().run('UPDATE products SET barcode = ? WHERE id = ?', [fixed, p.id]);
+  }
+}
+
 module.exports = {
   getAllProducts, getProductsFiltered, getProductById, getProductByBarcode,
-  createProduct, updateProduct, deleteProduct, getProductsForExport,
+  createProduct, updateProduct, deleteProduct, getProductsForExport, normalizeStoredBarcodes,
 };

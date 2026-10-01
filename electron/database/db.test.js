@@ -255,3 +255,24 @@ test('mouvement d’espèces par le gérant sur la session ouverte d’un caissi
   assert.equal(db.listCashSessions()[0].difference, 0, 'la sortie a bien été imputée à la session d’Awa');
   db.closeDb();
 });
+
+test('code-barres scanné en AZERTY (« (àààà… ») : retrouvé, enregistré et corrigé en chiffres', async () => {
+  freshDir();
+  let db = freshDb();
+  await db.initialize();
+  db.createProduct({ name: 'Beurre', price: 2500, quantity: 5, barcode: '(çéàéèà\'&ç"&\'' });
+  const beurre = db.getAllProducts().find((p) => p.name === 'Beurre');
+  assert.equal(beurre.barcode, '5920270419314', 'enregistré en chiffres');
+  assert.equal(db.getProductByBarcode('5920270419314').id, beurre.id);
+  assert.equal(db.getProductByBarcode(' (çéàéèà\'&ç"&\' ').id, beurre.id, 'scan AZERTY retrouvé');
+
+  // Code mal enregistré par une version précédente : corrigé à l'ouverture de la base.
+  require('./db').getDb().run("UPDATE products SET barcode = '(àààà' WHERE id = ?", [beurre.id]);
+  db.createProduct({ name: 'Interne', price: 100, quantity: 1, barcode: 'PRD-001' });
+  db.closeDb();
+  db = freshDb();
+  await db.initialize();
+  assert.equal(db.getProductByBarcode('50000').id, beurre.id);
+  assert.equal(db.getProductByBarcode('PRD-001').name, 'Interne', 'un code alphanumérique reste tel quel');
+  db.closeDb();
+});

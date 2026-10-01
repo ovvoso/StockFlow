@@ -307,6 +307,7 @@ function migrate() {
   if (!hasCol('sales', 'ticket_seq'))
     db.run('ALTER TABLE sales ADD COLUMN ticket_seq INTEGER DEFAULT NULL');
   register.migrateLegacySales();
+  products.normalizeStoredBarcodes();
   db.run('CREATE UNIQUE INDEX IF NOT EXISTS idx_sales_ticket ON sales(register_code, ticket_seq)');
   // Caisses reliées au Poste principal (docs/adr/0003).
   db.run(`CREATE TABLE IF NOT EXISTS linked_registers (
