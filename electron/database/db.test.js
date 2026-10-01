@@ -1,0 +1,121 @@
+// Tests du moteur de base de données (better-sqlite3).
+// Lancés dans le Node d'Electron : npm run test:db
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const Module = require('module');
+
+// Le module de base lit app.getPath('userData') : on le dirige vers un dossier temporaire.
+let userData;
+const realLoad = Module._load;
+Module._load = function load(request, ...rest) {
+  if (request === 'electron') return { app: { getPath: () => userData } };
+  return realLoad.call(this, request, ...rest);
+};
+
+function freshDir() {
+  userData = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-db-'));
+  return userData;
+}
+
+function freshDb() {
+  // Nouvelle instance des modules pour chaque test (état de connexion isolé).
+  for (const k of Object.keys(require.cache)) if (k.includes(`${path.sep}database${path.sep}`)) delete require.cache[k];
+  return require('./index');
+}
+
+test('une base écrite par l\'ancien moteur (sql.js) s\'ouvre telle quelle, avec copie de sécurité', async () => {
+  const dir = freshDir();
+  const initSqlJs = require('sql.js');
+  const SQL = await initSqlJs();
+  const old = new SQL.Database();
+  old.run('CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)');
+  old.run("INSERT INTO settings VALUES ('company_name', 'Boutique Ancienne')");
+  fs.writeFileSync(path.join(dir, 'stockflow.db'), Buffer.from(old.export()));
+
+  const db = freshDb();
+  await db.initialize();
+  assert.equal(db.getSetting('company_name'), 'Boutique Ancienne');
+  const backups = fs.readdirSync(path.join(dir, 'backups')).filter((f) => f.startsWith('avant-nouveau-moteur_'));
+  assert.equal(backups.length, 1, 'copie de sécurité avant changement de moteur');
+  db.closeDb();
+
+  // Second démarrage : pas de nouvelle copie.
+  const again = freshDb();
+  await again.initialize();
+  assert.equal(fs.readdirSync(path.join(dir, 'backups')).filter((f) => f.startsWith('avant-nouveau-moteur_')).length, 1);
+  again.closeDb();
+});
+
+test('une vente est écrite sur le disque immédiatement, sans attendre', async () => {
+  freshDir();
+  const db = freshDb();
+  await db.initialize();
+  db.createProduct({ name: 'Riz 25kg', price: 15000, quantity: 10 });
+  const product = db.getAllProducts().find((p) => p.name === 'Riz 25kg');
+  const r = db.createSale({ items: [{ product_id: product.id, quantity: 2 }] });
+  assert.equal(r.success, true);
+
+  // Lecture par une connexion indépendante, comme après une coupure de courant.
+  const Database = require('better-sqlite3');
+  const other = new Database(db.getDbPath(), { readonly: true });
+  assert.equal(other.prepare('SELECT total FROM sales WHERE id = ?').get(r.id).total, 30000);
+  assert.equal(other.prepare('SELECT quantity FROM products WHERE id = ?').get(product.id).quantity, 8);
+  other.close();
+  db.closeDb();
+});
+
+test('une vente interrompue au milieu ne laisse aucune trace (tout ou rien)', async () => {
+  freshDir();
+  const db = freshDb();
+  await db.initialize();
+  db.createProduct({ name: 'Huile 5L', price: 6000, quantity: 5 });
+  const product = db.getAllProducts().find((p) => p.name === 'Huile 5L');
+  const salesBefore = db.getSales().length;
+
+  // Panne simulée au moment de décompter le stock, donc APRÈS l'écriture de
+  // l'en-tête de vente et de ses lignes.
+  const { run } = require('./db');
+  run("CREATE TRIGGER panne BEFORE UPDATE OF quantity ON products BEGIN SELECT RAISE(ABORT, 'coupure simulée'); END");
+  assert.throws(() => db.createSale({ items: [{ product_id: product.id, quantity: 1 }] }), /coupure simulée/);
+  run('DROP TRIGGER panne');
+  assert.equal(db.getSales().length, salesBefore, 'aucune vente partielle');
+  assert.equal(db.getAllProducts().find((p) => p.id === product.id).quantity, 5, 'stock intact');
+  db.closeDb();
+});
+
+test('l\'adaptateur accepte undefined et les booléens comme sql.js', async () => {
+  freshDir();
+  const db = freshDb();
+  await db.initialize();
+  const { run, queryOne } = require('./db');
+  run('INSERT INTO settings (key, value) VALUES (?, ?)', ['t_undef', undefined]);
+  assert.equal(queryOne('SELECT value FROM settings WHERE key = ?', ['t_undef']).value, null);
+  run('INSERT INTO settings (key, value) VALUES (?, ?)', ['t_bool', true]);
+  assert.equal(queryOne('SELECT value FROM settings WHERE key = ?', ['t_bool']).value, '1');
+  // Un entier rangé dans une colonne texte reste « 5 », pas « 5.0 » (réglages comparés en texte).
+  run('INSERT INTO settings (key, value) VALUES (?, ?)', ['t_int', 5]);
+  assert.equal(queryOne('SELECT value FROM settings WHERE key = ?', ['t_int']).value, '5');
+  // Les décimaux restent décimaux, et les entiers relus sont des nombres JS.
+  run('INSERT INTO settings (key, value) VALUES (?, ?)', ['t_real', 2.5]);
+  assert.equal(queryOne('SELECT value FROM settings WHERE key = ?', ['t_real']).value, '2.5');
+  assert.equal(typeof queryOne('SELECT COUNT(*) AS c FROM settings').c, 'number');
+  assert.equal(run('DELETE FROM settings WHERE key LIKE ?', ['t_%']), 4, 'nombre de lignes modifiées');
+  db.closeDb();
+});
+
+test('restauration : la base est remplacée par la sauvegarde et rouverte', async () => {
+  const dir = freshDir();
+  const db = freshDb();
+  await db.initialize();
+  db.setSetting('company_name', 'Avant');
+  const copy = path.join(dir, 'sauvegarde.db');
+  fs.copyFileSync(db.getDbPath(), copy);
+  db.setSetting('company_name', 'Après');
+
+  await db.replaceDatabase(copy);
+  assert.equal(db.getSetting('company_name'), 'Avant');
+  db.closeDb();
+});

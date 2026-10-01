@@ -12,6 +12,7 @@ Logiciel desktop (Electron + React) de gestion de stock et de caisse, édité pa
 
 - Moteur Electron dans `electron/`, interface React dans `src/`, code partagé entre les deux dans `shared/` (embarqué dans l'exe via `build.files` de `package.json`).
 - Chaque canal IPC passe par le garde de licence (`electron/license/ipcGuard.js`) : une fonctionnalité réservée se contrôle côté moteur, l'interface ne fait qu'afficher.
+- Base de données : better-sqlite3 derrière l'interface de `electron/database/db.js` ([ADR 0002](docs/adr/0002-moteur-better-sqlite3.md)). Une opération qui enchaîne plusieurs écritures s'ajoute à `TRANSACTIONAL` dans `electron/database/index.js`. Tests : `npm test` (licence + base).
 - Montants : `money()` (`src/utils/money.js`) dans l'interface, `formatMoney()` (`shared/currency.js`) dans le moteur ; jamais de devise écrite en dur.
 - Identifiants Google Drive : `electron/config/gdriveCredentials.js`, exclu de Git (modèle : `gdriveCredentials.example.js`). Aucun secret dans le code versionné : GitHub bloque le push.
 - Instance isolée pour tester l'installation sans toucher aux données habituelles : variable d'environnement `STOCKFLOW_USER_DATA` (mode dev uniquement).

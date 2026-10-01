@@ -1,11 +1,11 @@
 // ============================================================
-//  StockFlow v2 — Base de Données (sql.js WASM)
+//  StockFlow v2 — Base de Données (better-sqlite3, fichier SQLite)
 //  Rôles: superadmin | admin | user
 // ============================================================
 const path = require('path');
 const fs = require('fs');
 const { app } = require('electron');
-const { setDb, getDb, save, saveNow, queryAll, queryOne } = require('./db');
+const { setDb, getDb, closeDb, save, saveNow, queryAll, queryOne, transaction } = require('./db');
 
 // Domain modules
 const users = require('./users');
@@ -30,20 +30,41 @@ function getDbPath() { return _dbPath; }
 let _dbPath = null;
 
 // ── Init ─────────────────────────────────────────────────────
+// Repère posé dans le dossier de données une fois la base ouverte par better-sqlite3.
+const ENGINE_MARKER = 'db-engine-better-sqlite3';
+
+/**
+ * Avant la toute première ouverture par better-sqlite3, copie de sécurité de la
+ * base écrite par l'ancien moteur (sql.js). Le format est identique, mais cette
+ * copie permet de revenir en arrière en cas de souci.
+ */
+function backupBeforeEngineSwitch() {
+  const marker = path.join(app.getPath('userData'), ENGINE_MARKER);
+  if (fs.existsSync(marker) || !fs.existsSync(_dbPath)) return;
+  const dir = path.join(app.getPath('userData'), 'backups');
+  fs.mkdirSync(dir, { recursive: true });
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  fs.copyFileSync(_dbPath, path.join(dir, `avant-nouveau-moteur_${stamp}.db`));
+  console.log('[StockFlow DB] Copie de sécurité avant changement de moteur →', dir);
+}
+
+function openConnection() {
+  const Database = require('better-sqlite3');
+  const conn = new Database(_dbPath);
+  // Journal classique (fichier unique, copiable tel quel par les sauvegardes)
+  // et écriture synchrone complète : une vente validée survit à une coupure.
+  conn.pragma('journal_mode = DELETE');
+  conn.pragma('synchronous = FULL');
+  conn.pragma('foreign_keys = ON');
+  setDb(conn);
+  fs.writeFileSync(path.join(app.getPath('userData'), ENGINE_MARKER), new Date().toISOString());
+}
+
 async function initialize() {
-  const initSqlJs = require('sql.js');
   _dbPath = path.join(app.getPath('userData'), 'stockflow.db');
-  const SQL = await initSqlJs();
-
-  let db;
-  if (fs.existsSync(_dbPath)) {
-    db = new SQL.Database(fs.readFileSync(_dbPath));
-  } else {
-    db = new SQL.Database();
-  }
-
-  setDb(db, _dbPath);
-  db.run('PRAGMA foreign_keys = ON;');
+  backupBeforeEngineSwitch();
+  openConnection();
+  const db = getDb();
 
   db.run(`CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -211,17 +232,27 @@ async function initialize() {
 }
 
 // ── Rechargement ──────────────────────────────────────────────
-async function reloadDb() {
-  const initSqlJs = require('sql.js');
-  const SQL = await initSqlJs();
-  let db;
-  if (fs.existsSync(_dbPath)) {
-    db = new SQL.Database(fs.readFileSync(_dbPath));
-  } else {
-    db = new SQL.Database();
+/**
+ * Remplace la base par un autre fichier (restauration de sauvegarde).
+ * La connexion est fermée avant la copie : écraser un fichier SQLite ouvert
+ * risquerait de le corrompre.
+ */
+async function replaceDatabase(sourcePath, { move = false } = {}) {
+  closeDb();
+  try {
+    if (move) fs.renameSync(sourcePath, _dbPath);
+    else fs.copyFileSync(sourcePath, _dbPath);
+  } finally {
+    // Rouverte dans tous les cas : la base d'origine si la copie a échoué.
+    openConnection();
+    migrate();
   }
-  setDb(db, _dbPath);
-  db.run('PRAGMA foreign_keys = ON;');
+  console.log('[StockFlow DB] Remplacée depuis', sourcePath);
+}
+
+async function reloadDb() {
+  closeDb();
+  openConnection();
   migrate();
   saveNow();
   console.log('[StockFlow DB] Rechargé →', _dbPath);
@@ -303,8 +334,27 @@ function migrate() {
   saveNow();
 }
 
-module.exports = {
-  initialize, isReady, getDbPath, reloadDb, saveNow,
+// Opérations en plusieurs écritures (en-tête, lignes, stock…) : tout ou rien.
+// Une coupure au milieu d'une vente ne laisse ni vente à moitié enregistrée
+// ni stock décompté sans vente.
+const TRANSACTIONAL = [
+  'createSale', 'deleteSale',
+  'createPurchase', 'deletePurchase',
+  'createReturn', 'deleteReturn',
+  'deleteStore', 'seedDemoData',
+];
+
+function withTransactions(api) {
+  for (const name of TRANSACTIONAL) {
+    if (typeof api[name] !== 'function') throw new Error(`[DB] fonction transactionnelle inconnue : ${name}`);
+    const fn = api[name];
+    api[name] = (...args) => transaction(() => fn(...args));
+  }
+  return api;
+}
+
+module.exports = withTransactions({
+  initialize, isReady, getDbPath, reloadDb, replaceDatabase, closeDb, saveNow,
   ...users,
   ...products,
   ...categories,
@@ -320,4 +370,4 @@ module.exports = {
   ...notifications,
   getDashboard,
   getSetting, setSetting, seedDemoData,
-};
+});
