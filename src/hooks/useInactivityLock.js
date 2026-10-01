@@ -1,36 +1,65 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 
 const DEFAULT_DELAY = 20 * 60 * 1000; // 20 minutes
+const CHECK_EVERY_MS = 5000;
+const ACTIVITY_EVENTS = ['mousemove', 'mousedown', 'keydown', 'wheel', 'touchstart'];
 
+/**
+ * Verrou d'inactivité.
+ *
+ * On mémorise l'heure de la dernière activité et on la compare à l'horloge,
+ * plutôt que de compter avec un setTimeout : un minuteur s'arrête pendant la
+ * mise en veille du PC et est ralenti quand la fenêtre est cachée, ce qui
+ * laissait une session ouverte après une pause prolongée.
+ */
 export function useInactivityLock(isLoggedIn, delayMs = DEFAULT_DELAY) {
   const [locked, setLocked] = useState(false);
-  const timerRef = useRef(null);
+  const lastActivityRef = useRef(Date.now());
+  const lockedRef = useRef(false);
 
-  const resetTimer = useCallback(() => {
-    if (!isLoggedIn || delayMs === null) return;
-    clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => setLocked(true), delayMs);
-  }, [isLoggedIn, delayMs]);
+  const check = useCallback(() => {
+    if (lockedRef.current) return;
+    if (Date.now() - lastActivityRef.current >= delayMs) {
+      lockedRef.current = true;
+      setLocked(true);
+    }
+  }, [delayMs]);
 
   const unlock = useCallback(() => {
+    lastActivityRef.current = Date.now();
+    lockedRef.current = false;
     setLocked(false);
-    resetTimer();
-  }, [resetTimer]);
+  }, []);
 
   useEffect(() => {
     if (!isLoggedIn) {
-      clearTimeout(timerRef.current);
+      lockedRef.current = false;
       setLocked(false);
-      return;
+      return undefined;
     }
-    const events = ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart'];
-    events.forEach(e => window.addEventListener(e, resetTimer, { passive: true }));
-    resetTimer();
-    return () => {
-      events.forEach(e => window.removeEventListener(e, resetTimer));
-      clearTimeout(timerRef.current);
+
+    // Une activité arrivée après le délai (ex. souris bougée au réveil du PC) verrouille
+    // au lieu de relancer le compteur. Pendant le verrou, seul le déverrouillage compte.
+    const onActivity = () => {
+      check();
+      if (!lockedRef.current) lastActivityRef.current = Date.now();
     };
-  }, [isLoggedIn, resetTimer]);
+    // Retour de veille ou fenêtre de nouveau visible : vérifier avant toute interaction.
+    const onWake = () => check();
+
+    lastActivityRef.current = Date.now();
+    ACTIVITY_EVENTS.forEach((e) => window.addEventListener(e, onActivity, { passive: true, capture: true }));
+    window.addEventListener('focus', onWake);
+    document.addEventListener('visibilitychange', onWake);
+    const interval = setInterval(check, CHECK_EVERY_MS);
+
+    return () => {
+      ACTIVITY_EVENTS.forEach((e) => window.removeEventListener(e, onActivity, { capture: true }));
+      window.removeEventListener('focus', onWake);
+      document.removeEventListener('visibilitychange', onWake);
+      clearInterval(interval);
+    };
+  }, [isLoggedIn, check]);
 
   return { locked, unlock };
 }
