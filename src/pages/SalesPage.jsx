@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import Modal from '../components/Modal';
+import ScanInput from '../components/ScanInput';
 import ConfirmModal from '../components/ConfirmModal';
 import Pagination from '../components/Pagination';
 import { useAuth } from '../context/AuthContext';
@@ -56,14 +57,13 @@ export default function SalesPage({ showToast, storeId }) {
   useDataRefresh(load);
 
   // ── Panier ─────────────────────────────────────────────────
-  async function addToCart() {
-    if (!selectedProduct) return;
-    const pid = Number(selectedProduct);
+  async function addToCart(pid = Number(selectedProduct), addQty = qty) {
+    if (!pid) return;
     const prod = products.find(p => p.id === pid);
     if (!prod) return;
     const existing = cart.find(c => c.product_id === pid);
     const cur = existing ? existing.quantity : 0;
-    if (cur + qty > prod.quantity) {
+    if (cur + addQty > prod.quantity) {
       showToast(`Stock insuffisant pour "${prod.name}" (dispo: ${prod.quantity})`, 'error');
       return;
     }
@@ -72,13 +72,13 @@ export default function SalesPage({ showToast, storeId }) {
     const finalPrice = promo ? promo.discounted_price : prod.price;
 
     if (existing) {
-      setCart(cart.map(c => c.product_id === pid ? { ...c, quantity: c.quantity + qty } : c));
+      setCart(cart.map(c => c.product_id === pid ? { ...c, quantity: c.quantity + addQty } : c));
     } else {
       setCart([...cart, {
         product_id: pid, product_name: prod.name,
         unit_price: finalPrice, original_price: prod.price,
         has_promo: !!promo, promo_name: promo ? promo.name : '',
-        quantity: qty,
+        quantity: addQty,
       }]);
     }
     setSelectedProduct(''); setQty(1);
@@ -253,18 +253,12 @@ export default function SalesPage({ showToast, storeId }) {
             </select>
           </div>
           <div className="barcode-scan-row" style={{ marginBottom: 8 }}>
-            <input type="text" placeholder="Scanner un code-barres…" className="barcode-scan-input"
-              onKeyDown={async (e) => {
-                if (e.key === 'Enter' && e.target.value.trim()) {
-                  const bc = e.target.value.trim();
-                  const prod = await window.api.products.getByBarcode(bc);
-                  if (prod) {
-                    if (prod.quantity <= 0) { showToast(`Stock épuisé pour "${prod.name}"`, 'error'); }
-                    else { setSelectedProduct(String(prod.id)); e.target.value = ''; }
-                  } else { showToast(`Code "${bc}" non reconnu`, 'error'); }
-                  e.target.value = '';
-                }
-              }} />
+            <ScanInput onScan={async (code) => {
+              const prod = await window.api.products.getByBarcode(code);
+              if (!prod) showToast(`Code "${code}" non reconnu`, 'error');
+              else if (prod.quantity <= 0) showToast(`Stock épuisé pour "${prod.name}"`, 'error');
+              else addToCart(prod.id, 1);
+            }} />
           </div>
           <div className="sale-form__add">
             <select value={selectedProduct} onChange={e => setSelectedProduct(e.target.value)} className="sale-form__select">
@@ -274,7 +268,7 @@ export default function SalesPage({ showToast, storeId }) {
               ))}
             </select>
             <input type="number" min="1" value={qty} onChange={e => setQty(Math.max(1, Number(e.target.value)))} className="sale-form__qty" />
-            <button className="btn btn--primary" onClick={addToCart} type="button">Ajouter</button>
+            <button className="btn btn--primary" onClick={() => addToCart()} type="button">Ajouter</button>
           </div>
 
           {cart.length > 0 && (

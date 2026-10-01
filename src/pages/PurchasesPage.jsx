@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import Modal from '../components/Modal';
+import ScanInput from '../components/ScanInput';
 import ConfirmModal from '../components/ConfirmModal';
 import Pagination from '../components/Pagination';
 import { useAuth } from '../context/AuthContext';
@@ -215,16 +216,11 @@ export default function PurchasesPage({ showToast, storeId }) {
 
           <label className="form-label-inline">Ajouter des produits au panier</label>
           <div className="barcode-scan-row" style={{ marginBottom: 8 }}>
-            <input type="text" placeholder="Scanner un code-barres…" className="barcode-scan-input"
-              onKeyDown={async (e) => {
-                if (e.key === 'Enter' && e.target.value.trim()) {
-                  const bc = e.target.value.trim();
-                  const prod = await window.api.products.getByBarcode(bc);
-                  if (prod) { handleProductSelect(String(prod.id)); e.target.value = ''; }
-                  else { showToast(`Code "${bc}" non reconnu`, 'error'); }
-                  e.target.value = '';
-                }
-              }} />
+            <ScanInput onScan={async (code) => {
+              const prod = await window.api.products.getByBarcode(code);
+              if (prod) handleProductSelect(String(prod.id));
+              else showToast(`Code "${code}" non reconnu`, 'error');
+            }} />
           </div>
           <div className="purchase-add">
             <select value={selectedProduct} onChange={e => handleProductSelect(e.target.value)} className="purchase-add__select">

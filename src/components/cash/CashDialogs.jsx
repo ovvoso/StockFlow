@@ -26,7 +26,7 @@ export function OpeningDialog({ userId, lastFloat, onOpened, onClose }) {
     if (r.success) onOpened(r.session); else setError(r.error);
   }
   return (
-    <Modal title="Ouverture de caisse" isOpen onClose={onClose} width={400}>
+    <Modal title="Ouverture de caisse" isOpen onClose={onClose} width={480}>
       <form onSubmit={submit} className="cash-dialog">
         <p>Fond de caisse déposé dans le tiroir :</p>
         <AmountInput value={amount} onChange={setAmount} autoFocus />
@@ -53,7 +53,7 @@ export function ClosingDialog({ userId, onClosed, onClose }) {
   }
 
   return (
-    <Modal title="Clôture de caisse" isOpen onClose={result ? onClosed : onClose} width={420}>
+    <Modal title="Clôture de caisse" isOpen onClose={result ? onClosed : onClose} width={480}>
       {result ? (
         <div className="cash-dialog cash-dialog--done">
           <div className="cash-dialog__check">✓</div>
@@ -95,7 +95,7 @@ export function MovementDialog({ userId, cashierId, onDone, onClose }) {
   }
 
   return (
-    <Modal title="Entrée / sortie d'espèces" isOpen onClose={onClose} width={420}>
+    <Modal title="Entrée / sortie d'espèces" isOpen onClose={onClose} width={480}>
       <form onSubmit={submit} className="cash-dialog">
         <div className="discount-toggle cash-dialog__type">
           {[['out', 'Sortie'], ['in', 'Entrée']].map(([t, l]) => (

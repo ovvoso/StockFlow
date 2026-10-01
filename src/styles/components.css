@@ -865,12 +865,13 @@
 .cash-dialog p { margin: 0; font-size: 14px; color: var(--text-2); }
 .cash-dialog--done { align-items: center; text-align: center; }
 .cash-dialog__check { font-size: 34px; color: var(--success); }
-.cash-dialog__actions { display: flex; gap: 10px; }
+.cash-dialog__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .cash-dialog__type { align-self: flex-start; }
 .cash-amount { display: flex; align-items: center; gap: 10px; }
 .cash-amount__input {
-  flex: 1; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  flex: 1; min-width: 0; width: 100%; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm);
   background: var(--bg-2); color: var(--text-1); font-family: 'JetBrains Mono', monospace; font-size: 24px; font-weight: 700; outline: none;
 }
 .cash-amount__input:focus { border-color: var(--accent); }
-.cash-amount__unit { font-size: 16px; font-weight: 700; color: var(--text-3); }
+.cash-amount__input::-webkit-inner-spin-button, .cash-amount__input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.cash-amount__unit { flex-shrink: 0; font-size: 16px; font-weight: 700; color: var(--text-3); }
