@@ -77,7 +77,15 @@ function registerPrincipal(guardedIpc, { db, log, station, app }) {
     }
     return server;
   };
-  if (station.getRole() === 'principal') ensureServer().start();
+  if (station.getRole() === 'principal') {
+    ensureServer().start();
+    // Rappel : ce poste a changé de version, ses caisses attendent l'installateur.
+    const hasRegisters = db.listLinkedRegisters().some((r) => !r.revoked_at);
+    if (hasRegisters && updates.info()?.version !== app.getVersion()) {
+      db.addNotificationOnce('update_pending', 'Mise à jour des caisses',
+        `Déposez l'installateur ${app.getVersion()} (écran Caisses) : vos caisses se mettront à jour seules.`);
+    }
+  }
 
   // Choix du rôle : installation neuve, ou passage Poste unique ⇄ Poste principal.
   // (Devenir Caisse reliée passe par l'appairage.)

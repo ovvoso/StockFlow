@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
+import AutoUpdate from '../components/AutoUpdate';
 import AuthScreen from '../components/license/AuthScreen';
 
 // Caisse reliée qui ne peut pas travailler avec son Poste principal.
@@ -25,56 +26,6 @@ const MESSAGES = {
   },
 };
 
-// Comparaison de versions « 3.0.0 » > « 2.1.4 »
-function newer(a, b) {
-  const x = String(a).split('.').map(Number); const y = String(b).split('.').map(Number);
-  for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
-  return false;
-}
-
-/** Version différente : mise à jour fournie par le Poste principal. */
-function UpdateFromPrincipal() {
-  const [info, setInfo] = useState(null);
-  const [progress, setProgress] = useState(null);
-  const [error, setError] = useState('');
-
-  useEffect(() => { window.api.station.updateInfo().then(setInfo); }, []);
-  useEffect(() => window.api.station.onUpdateProgress(setProgress), []);
-
-  if (!info) return null;
-  const { currentVersion, update } = info;
-  if (!update) {
-    return <p className="lic-help">Sur le Poste principal : <strong>Caisses › Mise à jour des caisses</strong>, puis réessayez.</p>;
-  }
-  if (!newer(update.version, currentVersion)) {
-    return <p className="lic-help">Cette caisse ({currentVersion}) est plus récente que le Poste principal ({update.version}) : mettez d'abord à jour le Poste principal.</p>;
-  }
-
-  async function install() {
-    setError('');
-    setProgress(0);
-    const r = await window.api.station.installUpdate();
-    if (!r.success) { setError(r.error); setProgress(null); }
-  }
-
-  return (
-    <div className="update-box">
-      <p className="lic-help">Version {currentVersion} → <strong>{update.version}</strong></p>
-      {error && <div className="lp-error"><span>⚠</span><span>{error}</span></div>}
-      {progress === null ? (
-        <button type="button" className="lp-submit" onClick={install}>
-          <span>Mettre à jour vers {update.version}</span><span className="lp-submit__arrow">↓</span>
-        </button>
-      ) : (
-        <>
-          <div className="update-bar"><div className="update-bar__fill" style={{ width: `${Math.round(progress * 100)}%` }} /></div>
-          <p className="lp-hint">{progress < 1 ? `Téléchargement… ${Math.round(progress * 100)} %` : 'Installation… StockFlow va redémarrer.'}</p>
-        </>
-      )}
-    </div>
-  );
-}
-
 export default function LinkErrorPage({ code, principalName, onRetry }) {
   const [busy, setBusy] = useState(false);
   const m = MESSAGES[code] || MESSAGES.PRINCIPAL_UNREACHABLE;
@@ -86,10 +37,12 @@ export default function LinkErrorPage({ code, principalName, onRetry }) {
     window.api.station.relaunch();
   }
 
+  // Version différente : la caisse se met à jour seule depuis le Poste principal.
+  if (code === 'VERSION_MISMATCH') return <AutoUpdate />;
+
   return (
     <AuthScreen wide title={m.title} subtitle={principalName ? `Poste principal : ${principalName}` : undefined}>
       <p className="lic-help">{m.text}</p>
-      {code === 'VERSION_MISMATCH' && <UpdateFromPrincipal />}
       <button type="button" className="lp-submit" onClick={retry} disabled={busy}>
         {busy ? <span className="lp-submit__spinner" /> : <span>Réessayer</span>}
       </button>

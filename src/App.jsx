@@ -16,6 +16,7 @@ import CompanySetupPage from './pages/CompanySetupPage';
 import RolePage from './pages/RolePage';
 import PairingPage from './pages/PairingPage';
 import LinkErrorPage from './pages/LinkErrorPage';
+import AutoUpdate from './components/AutoUpdate';
 import { StationProvider, useStation } from './context/StationContext';
 import { DataRefreshProvider } from './context/DataRefreshContext';
 import { setCurrency } from './utils/money';
@@ -43,10 +44,14 @@ import Toast from './components/Toast';
 const LINK_CHECK_MS = 10 * 1000;
 
 function useLinkStatus(active) {
+  // true = en ligne · false = injoignable · 'update' = le Poste principal a changé de version
   const [online, setOnline] = useState(true);
   useEffect(() => {
     if (!active) return undefined;
-    const check = () => window.api.license.getStatus().then(() => setOnline(true), () => setOnline(false));
+    const check = () => window.api.license.getStatus().then(
+      () => setOnline(true),
+      (err) => setOnline(String(err?.message).includes('VERSION_MISMATCH') ? 'update' : false),
+    );
     const id = setInterval(check, LINK_CHECK_MS);
     return () => clearInterval(id);
   }, [active]);
@@ -127,7 +132,8 @@ function AppLayout({ onLock }) {
   if (isLinkedRegister) {
     return (
       <>
-        {!online && (
+        {online === 'update' && <AutoUpdate />}
+        {online === false && (
           <div className="link-banner" role="alert">
             Poste principal « {principal?.name} » injoignable — les ventes reprendront dès le retour de la connexion.
           </div>

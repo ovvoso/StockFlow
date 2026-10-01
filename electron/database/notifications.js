@@ -41,6 +41,14 @@ function checkLowStock() {
   return newNotifs;
 }
 
+/** Notification sans produit, non dupliquée tant qu'elle n'est pas lue. */
+function addNotificationOnce(type, title, message) {
+  if (queryOne('SELECT id FROM notifications WHERE type = ? AND message = ? AND read = 0', [type, message])) return false;
+  getDb().run('INSERT INTO notifications (type, title, message) VALUES (?,?,?)', [type, title, message]);
+  save();
+  return true;
+}
+
 function getNotifications({ unreadOnly, limit } = {}) {
   const where = unreadOnly ? 'WHERE n.read = 0' : '';
   const lim = limit || 50;
@@ -77,6 +85,6 @@ function clearReadNotifications() {
 }
 
 module.exports = {
-  checkLowStock, getNotifications, markNotificationRead, markAllNotificationsRead,
+  checkLowStock, addNotificationOnce, getNotifications, markNotificationRead, markAllNotificationsRead,
   dismissNotification, clearReadNotifications,
 };
