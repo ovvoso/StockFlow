@@ -1,24 +1,57 @@
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu } = require('electron');
 const path = require('path');
+const fs = require('fs');
 const db = require('./database');
 const pdf = require('./pdfGenerator');
 const receipt = require('./receiptGenerator');
 const backup = require('./backupManager');
+const { createLicenseService } = require('./license/service');
+const { createGuardedIpc } = require('./license/ipcGuard');
 
 const isDev = !app.isPackaged;
 let mainWindow = null;
+
+// Développement : instance isolée (base, licence, réglages) dans un autre dossier,
+// pour tester l'installation sans toucher aux données habituelles.
+if (isDev && process.env.STOCKFLOW_USER_DATA) {
+  app.setPath('userData', process.env.STOCKFLOW_USER_DATA);
+}
+
+// Identité Windows (regroupement + icône dans la barre des tâches). Doit
+// correspondre à l'appId défini dans package.json > build.
+const APP_USER_MODEL_ID = 'com.stockflow.app';
+if (process.platform === 'win32') {
+  app.setAppUserModelId(APP_USER_MODEL_ID);
+}
+
+// Windows exige un .ico multi-résolution (16→256 px) : un .ico mono-taille
+// fait retomber la barre des tâches sur l'icône Electron par défaut.
+function resolveIcon() {
+  const packagedIco = path.join(process.resourcesPath, 'icon.ico');
+  const devIco = path.join(__dirname, '..', 'build', 'icon.ico');
+  const fallbackPng = path.join(__dirname, '..', 'build', 'icon.png');
+  if (process.platform === 'win32') {
+    if (fs.existsSync(packagedIco)) return packagedIco;
+    if (fs.existsSync(devIco)) return devIco;
+  }
+  return fallbackPng;
+}
 
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1400, height: 900, minWidth: 1100, minHeight: 750,
     title: 'StockFlow', backgroundColor: '#0c1017', show: false,
+    icon: resolveIcon(),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true, nodeIntegration: false,
+      // Outils de développement coupés dans l'exe : ils permettraient d'appeler
+      // le moteur directement.
+      devTools: isDev,
     },
   });
   mainWindow.maximize();
-  if (isDev) { mainWindow.loadURL('http://localhost:3000'); }
+  if (isDev) { mainWindow.loadURL('http://localhost:3500'); }
   else { mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html')); }
   mainWindow.once('ready-to-show', () => mainWindow.show());
   mainWindow.on('closed', () => { mainWindow = null; });
@@ -30,24 +63,60 @@ function log(action, category, details, userId, username) {
 
 app.whenReady().then(async () => {
   await db.initialize();
-  backup.autoBackup(db.getDbPath());
+  // Auto-backup local : une seule fois par jour maximum
+  const lastBackups = backup.listAutoBackups();
+  const lastBackup  = lastBackups.backups?.[0];
+  const hoursSinceLast = lastBackup
+    ? (Date.now() - new Date(lastBackup.date).getTime()) / 3_600_000
+    : Infinity;
+  if (hoursSinceLast >= 24) {
+    backup.autoBackup(db.getDbPath());
+  }
   db.checkLowStock();
 
-  require('./handlers/auth')(ipcMain, db, log);
-  require('./handlers/products')(ipcMain, db, log);
-  require('./handlers/clients')(ipcMain, db, log);
-  require('./handlers/suppliers')(ipcMain, db, log);
-  require('./handlers/purchases')(ipcMain, db, log);
-  require('./handlers/sales')(ipcMain, db, log);
-  require('./handlers/returns')(ipcMain, db, log);
-  require('./handlers/dashboard')(ipcMain, db, log);
-  require('./handlers/stores')(ipcMain, db, log);
-  require('./handlers/settings')(ipcMain, db, log);
-  require('./handlers/activity')(ipcMain, db, log);
-  require('./handlers/promotions')(ipcMain, db, log);
-  require('./handlers/exports')(ipcMain, db, log, pdf, receipt);
-  require('./handlers/backup')(ipcMain, db, log, backup);
-  require('./handlers/notifications')(ipcMain, db, log);
+  const licenseService = createLicenseService({
+    userDataDir: app.getPath('userData'),
+    getSetting: (k) => db.getSetting(k),
+    setSetting: (k, v) => db.setSetting(k, v),
+  });
+  // Tous les canaux métier passent par ce garde : sans licence valide, ils refusent.
+  const guardedIpc = createGuardedIpc(ipcMain, licenseService, {
+    getDefaultStoreId: () => db.getDefaultStore()?.id ?? null,
+  });
+  require('./handlers/license')(guardedIpc, licenseService, () => guardedIpc.invalidate());
+
+  require('./handlers/auth')(guardedIpc, db, log, () => guardedIpc.status());
+  require('./handlers/products')(guardedIpc, db, log);
+  require('./handlers/clients')(guardedIpc, db, log);
+  require('./handlers/suppliers')(guardedIpc, db, log);
+  require('./handlers/purchases')(guardedIpc, db, log);
+  require('./handlers/sales')(guardedIpc, db, log);
+  require('./handlers/returns')(guardedIpc, db, log);
+  require('./handlers/dashboard')(guardedIpc, db, log);
+  require('./handlers/stores')(guardedIpc, db, log);
+  require('./handlers/settings')(guardedIpc, db, log);
+  require('./handlers/company')(guardedIpc, db, log);
+  require('./handlers/activity')(guardedIpc, db, log);
+  require('./handlers/promotions')(guardedIpc, db, log);
+  require('./handlers/exports')(guardedIpc, db, log, pdf, receipt);
+  require('./handlers/backup')(guardedIpc, db, log, backup);
+  require('./handlers/notifications')(guardedIpc, db, log);
+  require('./handlers/reports')(guardedIpc);
+  require('./handlers/drive')(guardedIpc, db);
+
+  // Auto-backup Drive au démarrage (délai 8s pour laisser l'app charger)
+  setTimeout(() => {
+    if (!guardedIpc.hasFeature('driveBackup')) return;
+    const driveManager = require('./driveManager');
+    driveManager.checkAutoBackup(
+      db.getDbPath(),
+      k => db.getSetting(k),
+      (k, v) => db.setSetting(k, v),
+    ).catch(() => {});
+  }, 8000);
+
+  // Pas de menu Electron par défaut (File/Edit/View…) dans l'exe.
+  if (!isDev) Menu.setApplicationMenu(null);
 
   createWindow();
   app.on('activate', () => {

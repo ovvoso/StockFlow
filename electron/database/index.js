@@ -22,6 +22,7 @@ const activityLog = require('./activityLog');
 const notifications = require('./notifications');
 const { getDashboard } = require('./dashboard');
 const { getSetting, setSetting, seedDemoData } = require('./settings');
+const company = require('./company');
 
 function isReady() { return getDb() !== null; }
 function getDbPath() { return _dbPath; }
@@ -258,6 +259,8 @@ function migrate() {
     db.run('ALTER TABLE products ADD COLUMN cost_price REAL NOT NULL DEFAULT 0');
   if (!hasCol('products', 'barcode'))
     db.run("ALTER TABLE products ADD COLUMN barcode TEXT DEFAULT ''");
+  if (!hasCol('products', 'tax_mode'))
+    db.run("ALTER TABLE products ADD COLUMN tax_mode TEXT NOT NULL DEFAULT 'ttc'");
   if (!hasCol('sales', 'store_id'))
     db.run('ALTER TABLE sales ADD COLUMN store_id INTEGER DEFAULT NULL');
   if (!hasCol('purchases', 'store_id'))
@@ -295,6 +298,8 @@ function migrate() {
   db.run('CREATE INDEX IF NOT EXISTS idx_activity_created_at ON activity_log(created_at)');
   db.run('CREATE INDEX IF NOT EXISTS idx_activity_category ON activity_log(category)');
 
+  company.migrateLegacyStoreInfo();
+
   saveNow();
 }
 
@@ -310,6 +315,7 @@ module.exports = {
   ...returns,
   ...promotions,
   ...stores,
+  ...company,
   ...activityLog,
   ...notifications,
   getDashboard,

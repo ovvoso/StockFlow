@@ -12,7 +12,7 @@
   display: flex; flex-direction: column; flex-shrink: 0; user-select: none;
 }
 .sidebar__brand { display: flex; align-items: center; gap: 12px; padding: 24px 22px 20px; border-bottom: 1px solid var(--border); }
-.sidebar__logo { font-size: 28px; color: var(--accent); line-height: 1; }
+.sidebar__logo { display: block; flex-shrink: 0; border-radius: 9px; }
 .sidebar__title { font-size: 20px; font-weight: 800; letter-spacing: -0.5px; }
 .sidebar__nav { flex: 1; padding: 14px 12px; display: flex; flex-direction: column; gap: 3px; }
 .sidebar__link {
@@ -109,6 +109,61 @@
 /* ── Dashboard Grid ───────────────────────────────────────── */
 .dashboard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 18px; }
 
+/* Carte pleine largeur (BarChart 30 jours) */
+.dash-card--wide { grid-column: 1 / -1; }
+
+/* ── Comparaison M vs M-1 ─────────────────────────────────── */
+.month-comparison {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.month-col { flex: 1; }
+.month-col__label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .6px;
+  color: var(--text-3);
+  margin-bottom: 6px;
+}
+.month-col__value {
+  font-size: 20px;
+  font-weight: 800;
+  font-family: 'JetBrains Mono', monospace;
+  letter-spacing: -.5px;
+  color: var(--text-1);
+  line-height: 1.1;
+}
+.month-col--prev .month-col__value {
+  font-size: 16px;
+  color: var(--text-2);
+}
+.month-col__count {
+  font-size: 12px;
+  color: var(--text-3);
+  margin-top: 3px;
+}
+.month-col__sep {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--border-2);
+  padding: 0 4px;
+  flex-shrink: 0;
+}
+.month-evolution {
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  letter-spacing: .2px;
+}
+.month-evolution--up      { background: var(--success-bg); color: var(--success); }
+.month-evolution--down    { background: var(--danger-bg);  color: var(--danger); }
+.month-evolution--neutral { background: var(--bg-2); color: var(--text-3); font-weight: 400; font-size: 12px; }
+
 /* ── Bar Chart ────────────────────────────────────────────── */
 .bar-chart { display: flex; gap: 8px; align-items: flex-end; height: 180px; padding: 8px 0; }
 .bar-chart__col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; }
@@ -127,3 +182,27 @@
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--text-3); }
+
+/* ── Licences : fonctionnalités non incluses ───────────────── */
+.sidebar__link--locked { color: var(--text-3); }
+.sidebar__link--locked .tier-badge { margin-left: auto; }
+.tier-badge {
+  display: inline-block; padding: 2px 8px;
+  background: var(--super-bg); color: var(--super);
+  border-radius: 99px; font-size: 11px; font-weight: 700; letter-spacing: .3px;
+}
+.tier-badge--lg { font-size: 13px; padding: 4px 12px; }
+.upgrade { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.upgrade__text { font-size: 14px; line-height: 1.6; color: var(--text-2); margin: 0; }
+.upgrade__actions { display: flex; gap: 10px; margin-top: 4px; }
+.locked-card { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; }
+.locked-card p { flex: 1; margin: 0; font-size: 14px; color: var(--text-2); }
+
+/* Verrouillage immédiat (bouton cadenas) */
+.sidebar__session-btn {
+  width: 36px; height: 36px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: transparent; color: var(--text-3); cursor: pointer;
+  display: flex; align-items: center; justify-content: center; transition: all .15s; flex-shrink: 0;
+}
+.sidebar__session-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-bg); }
+.sidebar__user-info { flex: 1; min-width: 0; }

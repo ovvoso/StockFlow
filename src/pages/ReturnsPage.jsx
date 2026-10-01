@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { useDateFilter } from '../hooks/useDateFilter';
 import { fCurrency, fDate } from '../utils/format';
 import { useConfirm } from '../hooks/useConfirm';
+import { money, currencySymbol } from '../utils/money';
 
 const PAGE_SIZE = 20;
 
@@ -111,7 +112,7 @@ export default function ReturnsPage({ showToast, storeId }) {
     });
 
     if (r.success) {
-      showToast(`Retour créé — Avoir de ${Number(r.total).toLocaleString('fr-FR')} F — Stocks re-crédités`, 'success');
+      showToast(`Retour créé — Avoir de ${money(r.total)} — Stocks re-crédités`, 'success');
       resetForm();
       setCreateModal(false);
       load();
@@ -147,7 +148,7 @@ export default function ReturnsPage({ showToast, storeId }) {
       <div className="page__header">
         <div>
           <h1 className="page__title">Retours & Avoirs</h1>
-          <p className="page__sub">{total} retours — {fCurrency(totalAmount)} F d'avoirs</p>
+          <p className="page__sub">{total} retours — {money(totalAmount)} d'avoirs</p>
         </div>
         <div className="page__actions">
           <button className="btn btn--primary" onClick={() => { resetForm(); setCreateModal(true); }}>
@@ -179,7 +180,7 @@ export default function ReturnsPage({ showToast, storeId }) {
         <div className="table-wrap">
           <table className="table">
             <thead>
-              <tr><th>#</th><th>Date</th><th>Vente réf.</th><th>Client</th><th>Motif</th><th className="num">Avoir (F)</th><th></th></tr>
+              <tr><th>#</th><th>Date</th><th>Vente réf.</th><th>Client</th><th>Motif</th><th className="num">Avoir ({currencySymbol()})</th><th></th></tr>
             </thead>
             <tbody>
               {loading ? (
@@ -232,7 +233,7 @@ export default function ReturnsPage({ showToast, storeId }) {
                 <span className="badge badge--primary">Vente #{saleData.id}</span>
                 <span className="mono">{fDate(saleData.date)}</span>
                 <span>{saleData.client_name || 'Sans client'}</span>
-                <span className="mono td-bold">{fCurrency(saleData.total)} F</span>
+                <span className="mono td-bold">{money(saleData.total)}</span>
               </div>
 
               {existingReturns.length > 0 && (
@@ -281,7 +282,7 @@ export default function ReturnsPage({ showToast, storeId }) {
                     {hasItemsToReturn && (
                       <div className="cart__total">
                         <span>Avoir total</span>
-                        <span className="cart__total-value return-amount">{fCurrency(returnTotal)} F</span>
+                        <span className="cart__total-value return-amount">{money(returnTotal)}</span>
                       </div>
                     )}
                   </div>
@@ -294,7 +295,7 @@ export default function ReturnsPage({ showToast, storeId }) {
 
                   <div className="purchase-info-box">
                     Les stocks seront automatiquement re-crédités pour les articles retournés.
-                    {saleData.client_name && ` Un avoir de ${fCurrency(returnTotal)} F sera enregistré pour ${saleData.client_name}.`}
+                    {saleData.client_name && ` Un avoir de ${money(returnTotal)} sera enregistré pour ${saleData.client_name}.`}
                   </div>
                 </>
               )}
@@ -339,7 +340,7 @@ export default function ReturnsPage({ showToast, storeId }) {
             </div>
             <div className="cart__total" style={{ marginTop: 12 }}>
               <span>Avoir total</span>
-              <span className="cart__total-value return-amount">{fCurrency(detailModal.total)} F</span>
+              <span className="cart__total-value return-amount">{money(detailModal.total)}</span>
             </div>
           </div>
         )}

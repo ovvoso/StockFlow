@@ -5,6 +5,7 @@ import Pagination from '../components/Pagination';
 import { useAuth } from '../context/AuthContext';
 import { fCurrency, fDate } from '../utils/format';
 import { useConfirm } from '../hooks/useConfirm';
+import { money, currencySymbol } from '../utils/money';
 
 const EMPTY = { name: '', type: 'percent', value: 0, scope: 'all', product_id: '', category_id: '', start_date: '', end_date: '' };
 const PAGE_SIZE = 20;
@@ -118,7 +119,7 @@ export default function PromotionsPage({ showToast }) {
   // Preview
   let previewText = '';
   if (form.type === 'percent' && form.value > 0) previewText = `-${form.value}% sur le prix`;
-  else if (form.type === 'fixed' && form.value > 0) previewText = `-${fCurrency(form.value)} F sur le prix`;
+  else if (form.type === 'fixed' && form.value > 0) previewText = `-${money(form.value)} sur le prix`;
 
   const activeCount = promotions.filter(isActive).length;
 
@@ -162,7 +163,7 @@ export default function PromotionsPage({ showToast }) {
                   <td className="td-bold">{p.name}</td>
                   <td>
                     <span className="promo-value">
-                      {p.type === 'percent' ? `-${p.value}%` : `-${fCurrency(p.value)} F`}
+                      {p.type === 'percent' ? `-${p.value}%` : `-${money(p.value)}`}
                     </span>
                   </td>
                   <td>
@@ -226,7 +227,7 @@ export default function PromotionsPage({ showToast }) {
               <label>Type de réduction</label>
               <select name="type" value={form.type} onChange={onChange}>
                 <option value="percent">Pourcentage (%)</option>
-                <option value="fixed">Montant fixe (F)</option>
+                <option value="fixed">Montant fixe ({currencySymbol()})</option>
               </select>
             </div>
             <div className="form-group">
@@ -253,7 +254,7 @@ export default function PromotionsPage({ showToast }) {
               <select name="product_id" value={form.product_id} onChange={onChange}>
                 <option value="">Sélectionner…</option>
                 {products.map(p => (
-                  <option key={p.id} value={p.id}>{p.name} — {fCurrency(p.price)} F</option>
+                  <option key={p.id} value={p.id}>{p.name} — {money(p.price)}</option>
                 ))}
               </select>
             </div>

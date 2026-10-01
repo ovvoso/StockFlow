@@ -5,6 +5,7 @@ import Pagination from '../components/Pagination';
 import { useAuth } from '../context/AuthContext';
 import { fCurrency } from '../utils/format';
 import { useConfirm } from '../hooks/useConfirm';
+import { money, currencySymbol } from '../utils/money';
 
 const EMPTY = { name: '', phone: '', email: '', address: '', notes: '' };
 const PAGE_SIZE = 20;
@@ -119,7 +120,7 @@ export default function SuppliersPage({ showToast }) {
                   <td>{s.email || '—'}</td>
                   <td className="muted">{s.address || '—'}</td>
                   <td className="num mono">{s.purchase_count}</td>
-                  <td className="num mono td-bold">{fCurrency(s.total_spent)} F</td>
+                  <td className="num mono td-bold">{money(s.total_spent)}</td>
                   <td className="td-actions">
                     <button className="btn-sm btn-sm--edit" onClick={() => openEdit(s)}>Modifier</button>
                     {isAdmin && (

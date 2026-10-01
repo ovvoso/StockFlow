@@ -44,7 +44,7 @@
 .setup-card { width: 520px; background: var(--bg-1); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 40px 36px; box-shadow: var(--shadow-lg); }
 .setup-card__header { text-align: center; margin-bottom: 28px; }
 .setup-card__header h1 { font-size: 28px; font-weight: 800; }
-.setup-card__logo { font-size: 40px; color: var(--accent); display: block; margin-bottom: 10px; }
+.setup-card__logo { display: block; margin: 0 auto 10px; border-radius: 16px; }
 .setup-card__sub { font-size: 15px; color: var(--text-3); }
 .setup-step h2 { font-size: 20px; font-weight: 700; margin-bottom: 12px; }
 .setup-step p { font-size: 15px; color: var(--text-2); margin-bottom: 18px; line-height: 1.6; }
@@ -62,6 +62,109 @@
 .settings-desc { font-size: 14px; color: var(--text-3); margin-bottom: 18px; line-height: 1.5; }
 .settings-section { margin-bottom: 18px; }
 .settings-section__title { font-size: 20px; font-weight: 700; margin-bottom: 6px; }
+
+/* ── TVA Settings ─────────────────────────────────────────── */
+.tva-toggle-row { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; margin-bottom: 12px; }
+.tva-toggle-label { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; cursor: pointer; }
+.tva-toggle-checkbox { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
+.tva-rate-row { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.tva-rate-row label { font-weight: 600; white-space: nowrap; }
+.tva-rate-input { width: 90px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-2); color: var(--text-1); font-family: inherit; font-size: 14px; text-align: center; }
+.tva-rate-input:focus { outline: none; border-color: var(--accent); }
+.tva-hint { font-size: 13px; color: var(--text-3); line-height: 1.5; padding: 10px 14px; background: var(--accent-bg); border-radius: var(--radius-sm); border-left: 3px solid var(--accent); }
+
+/* ── Google Drive ─────────────────────────────────────────── */
+.drive-card { padding: 0 !important; overflow: hidden; margin-bottom: 18px; }
+
+.drive-section {
+  padding: 18px 24px;
+  border-bottom: 1px solid var(--border);
+}
+.drive-section:last-child { border-bottom: none; }
+
+/* Header */
+.drive-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  padding: 20px 24px; border-bottom: 1px solid var(--border);
+}
+
+.drive-status-block { display: flex; align-items: center; gap: 14px; }
+
+.drive-dot {
+  width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0;
+  background: var(--border-2); box-shadow: 0 0 0 3px rgba(106,115,148,.1);
+  transition: all .3s;
+}
+.drive-dot--on {
+  background: var(--success); box-shadow: 0 0 0 4px var(--success-bg);
+  animation: drivePulse 2.5s ease-in-out infinite;
+}
+@keyframes drivePulse {
+  0%,100% { box-shadow: 0 0 0 4px var(--success-bg); }
+  50%      { box-shadow: 0 0 0 8px var(--success-bg); }
+}
+
+.drive-status-label { font-size: 15px; font-weight: 700; color: var(--text-1); }
+.drive-email        { font-size: 13px; color: var(--text-3); margin-top: 1px; }
+.drive-actions      { display: flex; align-items: center; gap: 10px; }
+.drive-disconnect-btn { font-size: 13px !important; padding: 8px 16px !important; }
+
+/* Auto-backup */
+.drive-section__title {
+  font-size: 13px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .5px; color: var(--text-3); margin-bottom: 12px;
+}
+
+.drive-auto-row { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+
+.drive-auto-toggle {
+  display: flex; align-items: center; gap: 10px;
+  font-size: 14px; font-weight: 600; color: var(--text-1); cursor: pointer;
+}
+.drive-auto-toggle input { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+
+.drive-freq-row { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--text-2); }
+.drive-freq-select {
+  padding: 6px 12px; background: var(--bg-2); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); color: var(--text-1); font-family: inherit;
+  font-size: 14px; cursor: pointer; outline: none;
+}
+.drive-freq-select:focus { border-color: var(--accent); }
+
+.drive-last-info {
+  display: flex; align-items: center; gap: 10px; margin-top: 12px;
+  font-size: 13px; color: var(--text-3);
+}
+.drive-last-info strong { color: var(--text-2); }
+
+/* Quota (barre de stockage) */
+.drive-quota { }
+.drive-quota-label {
+  display: flex; justify-content: space-between;
+  font-size: 13px; color: var(--text-3); margin-bottom: 8px;
+}
+.drive-quota-bar {
+  height: 8px; background: var(--bg-3); border-radius: 99px;
+  overflow: hidden;
+}
+.drive-quota-fill {
+  height: 100%; border-radius: 99px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-dim));
+  transition: width .8s cubic-bezier(0.16,1,.3,1);
+}
+.drive-quota-fill--warning { background: linear-gradient(90deg, var(--warning), #d97706); }
+.drive-quota-fill--danger  { background: linear-gradient(90deg, var(--danger),  #b91c1c); }
+
+/* Boutons actions */
+.drive-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* Historique */
+.drive-history { }
+.drive-history-title {
+  display: flex; align-items: center; gap: 12px;
+  font-size: 14px; font-weight: 700; color: var(--text-1); margin-bottom: 14px;
+}
+.drive-history-hint { font-size: 12px; color: var(--text-3); font-weight: 400; }
 
 /* ── Backup ───────────────────────────────────────────────── */
 .backup-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 0; }
@@ -135,3 +238,56 @@
 .purchase-add__field input { padding: 10px 12px; background: var(--bg-2); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-1); font-family: inherit; font-size: 15px; outline: none; text-align: center; width: 100%; }
 .purchase-add__field input:focus { border-color: var(--accent); }
 .purchase-info-box { padding: 12px 16px; background: var(--info-bg); color: var(--info); border: 1px solid rgba(66,165,245,.2); border-radius: var(--radius-sm); font-size: 13px; font-weight: 500; margin-bottom: 8px; margin-top: 8px; }
+
+/* ── Profil entreprise ─────────────────────────────────────── */
+.company-fields { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; }
+.company-fields__full { grid-column: 1 / -1; }
+.company-fields .req { color: var(--danger); }
+.company-fields--compact .form-group { margin-bottom: 12px; }
+.company-fields--compact .form-group input,
+.company-fields--compact .form-group select { padding: 9px 12px; font-size: 14px; }
+.form-hint { font-size: 12px; color: var(--text-3); }
+.form-hint--error { color: var(--danger); }
+.company-logo { display: flex; align-items: center; gap: 14px; }
+.company-logo__img, .company-logo__empty {
+  width: 64px; height: 64px; flex-shrink: 0;
+  border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-2);
+}
+.company-logo__img { object-fit: contain; padding: 4px; background: #fff; }
+.company-logo__empty {
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; color: var(--text-3); text-align: center;
+}
+.company-logo__actions { display: flex; gap: 8px; }
+.company-fields__check {
+  display: flex; align-items: flex-start; gap: 10px; margin-bottom: 16px;
+  font-size: 14px; color: var(--text-2); cursor: pointer;
+}
+.company-fields__check input { width: 16px; height: 16px; margin-top: 2px; accent-color: var(--accent); }
+.company-fields__check small { color: var(--text-3); }
+.company-setup { width: 100%; display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
+.company-setup .form-group label { text-align: left; }
+.rp-logo { display: block; max-width: 120px; max-height: 60px; margin: 0 auto 6px; object-fit: contain; }
+
+/* ── Sécurité : durée du verrou ────────────────────────────── */
+.lock-delay { display: flex; flex-wrap: wrap; gap: 8px; }
+.lock-delay__opt {
+  padding: 10px 18px;
+  background: var(--bg-2); color: var(--text-2);
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+  font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+  transition: border-color .15s, color .15s, background .15s;
+}
+.lock-delay__opt:hover { border-color: var(--accent); color: var(--text-1); }
+.lock-delay__opt--active { background: var(--accent-bg); color: var(--accent); border-color: var(--accent); }
+
+/* ── Champ mot de passe avec œil ───────────────────────────── */
+.pwd-field { position: relative; width: 100%; }
+.pwd-field input { width: 100%; padding-right: 44px !important; }
+.pwd-field__eye {
+  position: absolute; top: 50%; right: 8px; transform: translateY(-50%);
+  display: flex; align-items: center; justify-content: center;
+  padding: 6px; background: none; border: none; border-radius: 6px;
+  color: var(--text-3); cursor: pointer; transition: color .15s;
+}
+.pwd-field__eye:hover { color: var(--accent); }

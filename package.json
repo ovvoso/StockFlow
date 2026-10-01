@@ -7,15 +7,18 @@
   "scripts": {
     "start": "concurrently \"npm run dev:react\" \"npm run dev:electron\"",
     "dev:react": "webpack serve --mode development --config webpack.config.js",
-    "dev:electron": "wait-on http://localhost:3000 && electron .",
+    "dev:electron": "wait-on http://localhost:3500 && electron .",
     "build:react": "webpack --mode production --config webpack.config.js",
-    "build": "npm run build:react && electron-builder",
-    "pack": "electron-builder --dir"
+    "build": "npm run build:react && set CSC_IDENTITY_AUTO_DISCOVERY=false&& electron-builder --win --publish never",
+    "pack": "electron-builder --dir",
+    "test": "node --test \"electron/**/*.test.js\""
   },
   "dependencies": {
-    "sql.js": "^1.11.0",
     "bcryptjs": "^2.4.3",
-    "jsbarcode": "^3.11.6"
+    "jsbarcode": "^3.11.6",
+    "recharts": "^3.8.1",
+    "sql.js": "^1.11.0",
+    "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "@babel/core": "^7.26.0",
@@ -25,7 +28,7 @@
     "concurrently": "^9.1.0",
     "css-loader": "^7.1.0",
     "electron": "^33.2.0",
-    "electron-builder": "^25.1.0",
+    "electron-builder": "^26.15.3",
     "html-webpack-plugin": "^5.6.0",
     "react": "^18.3.0",
     "react-dom": "^18.3.0",
@@ -38,15 +41,39 @@
   "build": {
     "appId": "com.stockflow.app",
     "productName": "StockFlow",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "electron/**/*",
+      "!electron/**/*.test.js",
+      "shared/**/*",
+      "dist/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "build/icon.ico",
+        "to": "icon.ico"
+      }
+    ],
     "win": {
-      "target": ["nsis"],
-      "signAndEditExecutable": false
+      "target": "nsis",
+      "icon": "build/icon.ico",
+      "executableName": "StockFlow"
     },
     "nsis": {
+      "artifactName": "StockFlow-Setup-${version}.exe",
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true
-    },
-    "files": ["electron/**/*", "dist/**/*"],
-    "directories": { "output": "release" }
+      "allowToChangeInstallationDirectory": true,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "StockFlow",
+      "deleteAppDataOnUninstall": false,
+      "include": "build/installer.nsh"
+    }
   }
 }

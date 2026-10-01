@@ -1,18 +1,38 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import ConfirmModal from '../components/ConfirmModal';
 import { useConfirm } from '../hooks/useConfirm';
+import { useAuth } from '../context/AuthContext';
+import LicenseSection from '../components/license/LicenseSection';
+import CompanySection from '../components/company/CompanySection';
+import SecuritySection from '../components/SecuritySection';
+import { useFeature } from '../context/LicenseContext';
+import UpgradeModal, { TierBadge } from '../components/license/UpgradeModal';
+import { money, currencySymbol } from '../utils/money';
 
 export default function SettingsPage({ showToast, stores, reloadStores }) {
   const { confirm, confirmProps } = useConfirm();
-  // ── Store info ──────────────────────────────────────────────
-  const [form, setForm] = useState({
-    store_name: '', store_address: '', store_phone: '', store_thanks: '',
-  });
-  const [saving, setSaving] = useState(false);
+  const { isSuperAdmin } = useAuth();
+
+  // ── TVA ─────────────────────────────────────────────────────
+  const [tva, setTva] = useState({ enabled: false, rate: '18' });
+  const [savingTva, setSavingTva] = useState(false);
 
   // ── Multi-boutiques ─────────────────────────────────────────
   const [storeForm, setStoreForm] = useState({ name: '', address: '', phone: '' });
   const [addingStore, setAddingStore] = useState(false);
+  const [editingStoreId, setEditingStoreId] = useState(null);
+
+  // ── Licence : fonctionnalités réservées ─────────────────────
+  const driveIncluded = useFeature('driveBackup');
+  const multiStoreIncluded = useFeature('multiStore');
+  const [upgradeFeature, setUpgradeFeature] = useState(null);
+
+  // ── Google Drive ─────────────────────────────────────────────
+  const [drive, setDrive]           = useState({ connected: false, email: null, lastUpload: null, lastUploadStatus: 'success', autoBackup: '0', autoBackupFreq: 'daily' });
+  const [driveFiles, setDriveFiles] = useState([]);
+  const [driveQuota, setDriveQuota] = useState(null);
+  const [driveLoading, setDriveLoading]           = useState(false);
+  const [driveFilesLoading, setDriveFilesLoading] = useState(false);
 
   // ── Backup state ────────────────────────────────────────────
   const [dbInfo, setDbInfo] = useState(null);
@@ -22,35 +42,114 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
   const [loading, setLoading] = useState(true);
 
   const loadAll = useCallback(async () => {
-    const [info, storeInfo, backupList] = await Promise.all([
+    const [info, backupList, tvaEnabled, tvaRate, driveStatus] = await Promise.all([
       window.api.backup.info(),
-      window.api.store.getInfo(),
       window.api.backup.list(),
+      window.api.settings.get('tva_enabled'),
+      window.api.settings.get('tva_rate'),
+      window.api.drive.status(),
     ]);
     setDbInfo(info);
-    setForm({
-      store_name:    storeInfo.store_name || '',
-      store_address: storeInfo.store_address || '',
-      store_phone:   storeInfo.store_phone || '',
-      store_thanks:  storeInfo.store_thanks || '',
-    });
+    setTva({ enabled: tvaEnabled === '1', rate: tvaRate || '18' });
     setBackups(backupList.backups || []);
+    setDrive(driveStatus);
     setLoading(false);
+    // Les données Drive (réseau) chargent en arrière-plan après le rendu
   }, []);
 
   useEffect(() => { loadAll(); }, [loadAll]);
 
-  // ── Store handlers ──────────────────────────────────────────
-  async function handleSave(e) {
+  // Chargement Drive en arrière-plan (réseau) — sans bloquer l'affichage
+  useEffect(() => {
+    if (!drive.connected) return;
+    let cancelled = false;
+    Promise.all([window.api.drive.list(), window.api.drive.quota()])
+      .then(([rList, rQuota]) => {
+        if (cancelled) return;
+        if (rList.success) setDriveFiles(rList.files);
+        if (rQuota && !rQuota.error) setDriveQuota(rQuota);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [drive.connected]);
+
+  // ── TVA handler ─────────────────────────────────────────────
+  async function handleSaveTva(e) {
     e.preventDefault();
-    setSaving(true);
-    await window.api.store.setInfo(form);
-    showToast('Paramètres enregistrés', 'success');
-    setSaving(false);
+    const rate = Number(tva.rate);
+    if (isNaN(rate) || rate < 0 || rate > 100) { showToast('Taux TVA invalide (0–100)', 'error'); return; }
+    setSavingTva(true);
+    await window.api.settings.set('tva_enabled', tva.enabled ? '1' : '0');
+    await window.api.settings.set('tva_rate', String(rate));
+    showToast('Paramètres TVA enregistrés', 'success');
+    setSavingTva(false);
   }
 
-  function onChange(e) {
-    setForm(prev => ({ ...prev, [e.target.name]: e.target.value }));
+  // ── Google Drive handlers ────────────────────────────────────
+  async function handleDriveConnect() {
+    setDriveLoading(true);
+    const r = await window.api.drive.connect();
+    if (r.success) {
+      showToast(`Connecté à Google Drive (${r.email})`, 'success');
+      const status = await window.api.drive.status();
+      setDrive(status);
+      const q = await window.api.drive.quota();
+      if (q && !q.error) setDriveQuota(q);
+    } else {
+      showToast(r.error || 'Connexion échouée', 'error');
+    }
+    setDriveLoading(false);
+  }
+
+  async function handleDriveDisconnect() {
+    if (!await confirm('Déconnecter Google Drive ? Vos sauvegardes Drive restent intactes.')) return;
+    await window.api.drive.disconnect();
+    setDrive(prev => ({ ...prev, connected: false, email: null, lastUpload: null }));
+    setDriveFiles([]); setDriveQuota(null);
+    showToast('Déconnecté de Google Drive', 'info');
+  }
+
+  async function handleDriveUpload() {
+    setDriveLoading(true);
+    const r = await window.api.drive.upload();
+    if (r.success) {
+      showToast(`Sauvegardé sur Drive (${r.fileName})`, 'success');
+      const [status, rList, rQuota] = await Promise.all([
+        window.api.drive.status(),
+        window.api.drive.list(),
+        window.api.drive.quota(),
+      ]);
+      setDrive(status);
+      if (rList.success) setDriveFiles(rList.files);
+      if (rQuota && !rQuota.error) setDriveQuota(rQuota);
+    } else {
+      showToast(r.error || 'Erreur upload Drive', 'error');
+    }
+    setDriveLoading(false);
+  }
+
+  async function handleDriveList() {
+    setDriveFilesLoading(true);
+    const [rList, rQuota] = await Promise.all([window.api.drive.list(), window.api.drive.quota()]);
+    if (rList.success) setDriveFiles(rList.files);
+    else showToast(rList.error || 'Erreur liste Drive', 'error');
+    if (rQuota && !rQuota.error) setDriveQuota(rQuota);
+    setDriveFilesLoading(false);
+  }
+
+  async function handleDriveRestore(fileId, name) {
+    if (!await confirm(`Restaurer "${name}" depuis Google Drive ? L'état actuel sera sauvegardé localement.`)) return;
+    setDriveLoading(true);
+    const r = await window.api.drive.restore(fileId);
+    if (r.success) { showToast('Base restaurée depuis Google Drive', 'success'); loadAll(); }
+    else showToast(r.error || 'Erreur restauration Drive', 'error');
+    setDriveLoading(false);
+  }
+
+  async function handleAutoBackupChange(field, value) {
+    const next = { enabled: drive.autoBackup === '1', freq: drive.autoBackupFreq, [field]: value };
+    setDrive(prev => ({ ...prev, autoBackup: next.enabled ? '1' : '0', autoBackupFreq: next.freq }));
+    await window.api.drive.setAutoBackup({ enabled: next.enabled, freq: next.freq });
   }
 
   // ── Backup handlers ─────────────────────────────────────────
@@ -125,6 +224,160 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
           <p className="page__sub">Configuration de la boutique, tickets et sauvegardes</p>
         </div>
       </div>
+
+      {/* ══════ GOOGLE DRIVE ══════ */}
+      <div className="settings-section">
+        <h2 className="settings-section__title">Google Drive</h2>
+        <p className="settings-desc">
+          Connectez votre compte Google pour sauvegarder automatiquement vos données. Les 30 dernières sauvegardes sont conservées.
+        </p>
+      </div>
+
+      {!driveIncluded ? (
+        <div className="card locked-card">
+          <TierBadge featureKey="driveBackup" />
+          <p>La sauvegarde automatique de vos données sur Google Drive est incluse dans la licence Pro.</p>
+          <button type="button" className="btn btn--ghost" onClick={() => setUpgradeFeature('driveBackup')}>En savoir plus</button>
+        </div>
+      ) : (
+      <div className="drive-card card">
+
+        {/* ── Statut + actions principales ── */}
+        <div className="drive-header">
+          <div className="drive-status-block">
+            <span className={`drive-dot ${drive.connected ? 'drive-dot--on' : ''}`} />
+            <div>
+              <div className="drive-status-label">
+                {drive.connected ? 'Connecté' : 'Google Drive'}
+              </div>
+              {drive.connected && drive.email && (
+                <div className="drive-email">{drive.email}</div>
+              )}
+            </div>
+          </div>
+
+          <div className="drive-actions">
+            {drive.connected ? (
+              <button className="btn btn--ghost drive-disconnect-btn" onClick={handleDriveDisconnect} disabled={driveLoading}>
+                Déconnecter
+              </button>
+            ) : (
+              <button className="btn btn--primary" onClick={handleDriveConnect} disabled={driveLoading}>
+                {driveLoading ? 'Connexion…' : 'Se connecter avec Google'}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {drive.connected && (<>
+
+          {/* ── Sauvegarde automatique ── */}
+          <div className="drive-section">
+            <div className="drive-section__title">Sauvegarde automatique</div>
+            <div className="drive-auto-row">
+              <label className="drive-auto-toggle">
+                <input
+                  type="checkbox"
+                  checked={drive.autoBackup === '1'}
+                  onChange={e => handleAutoBackupChange('enabled', e.target.checked)}
+                />
+                <span>{drive.autoBackup === '1' ? 'Sauvegarde automatique activée' : 'Sauvegarde automatique désactivée'}</span>
+              </label>
+              {drive.autoBackup === '1' && (
+                <div className="drive-freq-row">
+                  <span>Fréquence :</span>
+                  <select
+                    value={drive.autoBackupFreq}
+                    onChange={e => handleAutoBackupChange('freq', e.target.value)}
+                    className="drive-freq-select"
+                  >
+                    <option value="daily">Tous les jours</option>
+                    <option value="weekly">Toutes les semaines</option>
+                  </select>
+                </div>
+              )}
+            </div>
+            {drive.lastUploadFormatted && (
+              <div className="drive-last-info">
+                <span>Dernière sauvegarde : <strong>{drive.lastUploadFormatted}</strong></span>
+                <span className={`badge ${drive.lastUploadStatus === 'success' ? 'badge--success' : 'badge--danger'}`}>
+                  {drive.lastUploadStatus === 'success' ? 'success' : 'erreur'}
+                </span>
+              </div>
+            )}
+          </div>
+
+          {/* ── Barre de stockage ── */}
+          {driveQuota && (
+            <div className="drive-section drive-quota">
+              <div className="drive-quota-label">
+                <span>{driveQuota.usedFormatted} / {driveQuota.limitFormatted} utilisés</span>
+                <span>{driveQuota.percent}%</span>
+              </div>
+              <div className="drive-quota-bar">
+                <div
+                  className={`drive-quota-fill ${driveQuota.percent > 90 ? 'drive-quota-fill--danger' : driveQuota.percent > 70 ? 'drive-quota-fill--warning' : ''}`}
+                  style={{ width: `${driveQuota.percent}%` }}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* ── Boutons actions ── */}
+          <div className="drive-section drive-btns">
+            <button className="btn btn--primary" onClick={handleDriveUpload} disabled={driveLoading}>
+              {driveLoading ? '⏳ En cours…' : '☁ Sauvegarder maintenant'}
+            </button>
+            <button className="btn btn--ghost" onClick={handleDriveList} disabled={driveFilesLoading}>
+              {driveFilesLoading ? '⏳' : '↻ Actualiser'}
+            </button>
+          </div>
+
+          {/* ── Historique ── */}
+          <div className="drive-section drive-history">
+            <div className="drive-history-title">
+              Historique des sauvegardes
+              <span className="drive-history-hint">Les 30 dernières sauvegardes sont conservées</span>
+            </div>
+            {driveFiles.length === 0 ? (
+              <p className="card__empty" style={{ padding: '10px 0' }}>
+                Cliquez sur "Actualiser" pour charger l'historique.
+              </p>
+            ) : (
+              <div className="table-wrap">
+                <table className="table table--compact">
+                  <thead>
+                    <tr>
+                      <th>Nom</th>
+                      <th>Date</th>
+                      <th className="num">Taille</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {driveFiles.map(f => (
+                      <tr key={f.id}>
+                        <td className="mono">{f.name}</td>
+                        <td className="mono">{f.createdAtFormatted}</td>
+                        <td className="num mono">{f.sizeFormatted}</td>
+                        <td className="td-actions">
+                          <button
+                            className="btn-sm btn-sm--edit"
+                            onClick={() => handleDriveRestore(f.id, f.name)}
+                            disabled={driveLoading}
+                          >Restaurer</button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+        </>)}
+      </div>
+      )}
 
       {/* ══════ SAUVEGARDE / RESTAURATION ══════ */}
       <div className="settings-section">
@@ -265,8 +518,13 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
                   <td className="muted">{s.address || '—'}</td>
                   <td className="mono">{s.phone || '—'}</td>
                   <td className="num mono">{s.sales_count || 0}</td>
-                  <td className="num mono td-bold">{Number(s.total_revenue || 0).toLocaleString('fr-FR')} F</td>
+                  <td className="num mono td-bold">{money(s.total_revenue || 0)}</td>
                   <td className="td-actions">
+                    <button className="btn-sm btn-sm--edit" onClick={() => {
+                      setAddingStore(false);
+                      setEditingStoreId(s.id);
+                      setStoreForm({ name: s.name, address: s.address || '', phone: s.phone || '' });
+                    }}>Modifier</button>
                     {!s.is_default && (
                       <button className="btn-sm btn-sm--edit" onClick={async () => {
                         await window.api.stores.setDefault(s.id);
@@ -289,9 +547,31 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
           </table>
         </div>
 
-        {!addingStore ? (
+        {editingStoreId ? (
+          <div className="store-add-form">
+            <input placeholder="Nom de la boutique *" value={storeForm.name}
+              onChange={e => setStoreForm(p => ({ ...p, name: e.target.value }))} autoFocus />
+            <input placeholder="Adresse" value={storeForm.address}
+              onChange={e => setStoreForm(p => ({ ...p, address: e.target.value }))} />
+            <input placeholder="Téléphone" value={storeForm.phone}
+              onChange={e => setStoreForm(p => ({ ...p, phone: e.target.value }))} />
+            <button className="btn btn--primary" onClick={async () => {
+              if (!storeForm.name.trim()) { showToast('Le nom est requis', 'error'); return; }
+              const r = await window.api.stores.update(editingStoreId, storeForm);
+              if (r.success) {
+                showToast('Boutique mise à jour', 'success');
+                setStoreForm({ name: '', address: '', phone: '' });
+                setEditingStoreId(null);
+                reloadStores && reloadStores();
+              } else showToast(r.error || 'Mise à jour impossible', 'error');
+            }}>Enregistrer</button>
+            <button className="btn btn--ghost" onClick={() => { setEditingStoreId(null); setStoreForm({ name: '', address: '', phone: '' }); }}>Annuler</button>
+          </div>
+        ) : !addingStore ? (
           <div style={{ padding: '12px 20px' }}>
-            <button className="btn btn--ghost" onClick={() => setAddingStore(true)}>+ Ajouter une boutique</button>
+            <button className="btn btn--ghost" onClick={() => (multiStoreIncluded ? setAddingStore(true) : setUpgradeFeature('multiStore'))}>
+              + Ajouter une boutique {!multiStoreIncluded && <TierBadge featureKey="multiStore" />}
+            </button>
           </div>
         ) : (
           <div className="store-add-form">
@@ -316,74 +596,84 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
         )}
       </div>
 
-      {/* ══════ BOUTIQUE + APERÇU TICKET ══════ */}
+      {/* ══════ TVA ══════ */}
       <div className="settings-section" style={{ marginTop: 32 }}>
-        <h2 className="settings-section__title">Informations de la boutique</h2>
+        <h2 className="settings-section__title">Taxes (TVA)</h2>
         <p className="settings-desc">
-          Ces informations apparaissent sur tous les tickets de caisse et reçus générés.
+          Activez la TVA pour l'afficher sur les tickets, reçus PDF et en mode caisse. Définissez le taux global et le régime par produit (TTC / HT / Exonéré).
         </p>
       </div>
 
-      <div className="settings-grid">
-        <div className="card">
-          <form onSubmit={handleSave} className="modal-form">
-            <div className="form-group">
-              <label>Nom de la boutique</label>
-              <input name="store_name" value={form.store_name} onChange={onChange}
-                placeholder="Ex: Quincaillerie Centrale" />
-            </div>
-            <div className="form-group">
-              <label>Adresse</label>
-              <input name="store_address" value={form.store_address} onChange={onChange}
-                placeholder="Ex: Avenue Cheikh Anta Diop, Dakar" />
-            </div>
-            <div className="form-group">
-              <label>Téléphone</label>
-              <input name="store_phone" value={form.store_phone} onChange={onChange}
-                placeholder="Ex: 77 123 45 67" />
-            </div>
-            <div className="form-group">
-              <label>Message de remerciement</label>
-              <input name="store_thanks" value={form.store_thanks} onChange={onChange}
-                placeholder="Ex: Merci de votre visite !" />
-            </div>
-            <button type="submit" className="btn btn--primary" disabled={saving} style={{ marginTop: 8 }}>
-              {saving ? 'Enregistrement…' : 'Enregistrer les paramètres'}
-            </button>
-          </form>
-        </div>
+      <div className="card" style={{ marginBottom: 18 }}>
+        <form onSubmit={handleSaveTva} className="modal-form">
+          <div className="tva-toggle-row">
+            <label className="tva-toggle-label">
+              <input
+                type="checkbox"
+                className="tva-toggle-checkbox"
+                checked={tva.enabled}
+                onChange={e => setTva(t => ({ ...t, enabled: e.target.checked }))}
+              />
+              <span>Activer la TVA</span>
+            </label>
+            {tva.enabled && (
+              <div className="tva-rate-row">
+                <label>Taux TVA (%)</label>
+                <input
+                  type="number"
+                  className="tva-rate-input"
+                  min="0" max="100" step="0.1"
+                  value={tva.rate}
+                  onChange={e => setTva(t => ({ ...t, rate: e.target.value }))}
+                />
+              </div>
+            )}
+          </div>
+          {tva.enabled && (
+            <p className="tva-hint">
+              Taux actuel : <strong>{tva.rate}%</strong> — Les produits en mode <em>HT</em> seront convertis en TTC lors de la vente.
+              Les produits <em>exonérés</em> ne sont pas soumis à la TVA.
+            </p>
+          )}
+          <button type="submit" className="btn btn--primary" disabled={savingTva} style={{ marginTop: 12 }}>
+            {savingTva ? 'Enregistrement…' : 'Enregistrer les paramètres TVA'}
+          </button>
+        </form>
+      </div>
 
-        <div className="card">
-          <h3 className="card__title">Aperçu du ticket</h3>
-          <div className="receipt-preview">
-            <div className="rp-header">
-              <div className="rp-store-name">{form.store_name || 'StockFlow'}</div>
-              {form.store_address && <div className="rp-store-info">{form.store_address}</div>}
-              {form.store_phone && <div className="rp-store-info">Tél: {form.store_phone}</div>}
-            </div>
-            <div className="rp-divider-thick" />
-            <div className="rp-meta"><span>Reçu N°</span><span>000042</span></div>
-            <div className="rp-meta"><span>Date</span><span>{new Date().toLocaleDateString('fr-FR')}</span></div>
-            <div className="rp-meta"><span>Client</span><span>Mme Ndiaye</span></div>
-            <div className="rp-divider" />
-            <div className="rp-item">
-              <div className="rp-item-name">Ciment Portland 50kg</div>
-              <div className="rp-item-detail"><span>3 x 4 500</span><span>13 500</span></div>
-            </div>
-            <div className="rp-item">
-              <div className="rp-item-name">Fer à béton 10mm</div>
-              <div className="rp-item-detail"><span>5 x 3 200</span><span>16 000</span></div>
-            </div>
-            <div className="rp-divider" />
-            <div className="rp-total"><span>TOTAL</span><span>29 500 F</span></div>
-            <div className="rp-divider" />
-            <div className="rp-footer">
-              <div className="rp-thanks">{form.store_thanks || 'Merci de votre visite !'}</div>
-              <div>Conservez ce reçu comme preuve d'achat</div>
-            </div>
+      <CompanySection showToast={showToast} stores={stores} />
+
+      <SecuritySection showToast={showToast} />
+
+      {isSuperAdmin && <LicenseSection showToast={showToast} />}
+
+      {/* ── Mode Test Onboarding (développement uniquement) ────── */}
+      {isSuperAdmin && process.env.NODE_ENV !== 'production' && (
+        <div className="settings-section">
+          <div className="onb-test-section">
+            <p className="onb-test-title">⚠ Zone de test — Super Admin</p>
+            <p className="onb-test-desc">
+              Réinitialise la licence et les CGU pour rejouer le processus d'onboarding complet
+              (Licence → CGU → Profil entreprise → Connexion). Vos données ne sont pas effacées. Absent de l'exe installé.
+            </p>
+            <button
+              className="btn btn--danger"
+              onClick={async () => {
+                const ok = await confirm('La licence et les CGU seront réinitialisées. L\'application redémarrera le processus d\'onboarding. Vos données restent intactes. Continuer ?');
+                if (!ok) return;
+                await window.api.license.resetForTesting();
+                await window.api.company.resetForTesting();
+                await window.api.settings.set('cgu_version', '');
+                window.location.reload();
+              }}
+            >
+              Tester l'onboarding complet
+            </button>
           </div>
         </div>
-      </div>
+      )}
+
+      {upgradeFeature && <UpgradeModal featureKey={upgradeFeature} onClose={() => setUpgradeFeature(null)} />}
       <ConfirmModal {...confirmProps} />
     </div>
   );

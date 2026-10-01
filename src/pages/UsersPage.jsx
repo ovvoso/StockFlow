@@ -3,6 +3,7 @@ import Modal from '../components/Modal';
 import ConfirmModal from '../components/ConfirmModal';
 import { useAuth } from '../context/AuthContext';
 import { useConfirm } from '../hooks/useConfirm';
+import PasswordInput from '../components/PasswordInput';
 
 export default function UsersPage({ showToast }) {
   const { isSuperAdmin } = useAuth();
@@ -105,7 +106,7 @@ export default function UsersPage({ showToast }) {
           <div className="form-group"><label>Identifiant *</label>
             <input value={form.username} onChange={e => setForm({ ...form, username: e.target.value })} autoFocus placeholder="Ex: jean.dupont" /></div>
           <div className="form-group"><label>Mot de passe *</label>
-            <input type="password" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} placeholder="Min. 4 caractères" /></div>
+            <PasswordInput value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} placeholder="Min. 4 caractères" /></div>
           <div className="form-group"><label>Rôle</label>
             <select value={form.role} onChange={e => setForm({ ...form, role: e.target.value })}>
               {availableRoles.map(r => <option key={r.v} value={r.v}>{r.l}</option>)}
@@ -122,7 +123,7 @@ export default function UsersPage({ showToast }) {
       <Modal isOpen={!!pwModal} onClose={() => setPwModal(null)} title={pwModal ? `Mot de passe — ${pwModal.username}` : ''}>
         <form onSubmit={handleChangePw} className="modal-form">
           <div className="form-group"><label>Nouveau mot de passe</label>
-            <input type="password" value={newPw} onChange={e => setNewPw(e.target.value)} autoFocus placeholder="Min. 4 caractères" /></div>
+            <PasswordInput value={newPw} onChange={e => setNewPw(e.target.value)} autoFocus placeholder="Min. 4 caractères" /></div>
           <div className="modal-form__actions">
             <button type="button" className="btn btn--ghost" onClick={() => setPwModal(null)}>Annuler</button>
             <button type="submit" className="btn btn--primary">Changer</button>

@@ -1,7 +1,20 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
+import { useInactivityLock } from './hooks/useInactivityLock';
+import LockScreen from './pages/LockScreen';
+import SplashScreen from './pages/SplashScreen';
+import LicenseActivationPage from './pages/LicenseActivationPage';
+import LicenseExpiredPage from './pages/LicenseExpiredPage';
+import ClockErrorPage from './pages/ClockErrorPage';
+import { LicenseProvider, useFeature } from './context/LicenseContext';
+import LicenseBanner from './components/license/LicenseBanner';
+import CGUPage from './pages/CGUPage';
+import { CGU_VERSION } from './data/cgu';
 import SetupPage from './pages/SetupPage';
+import CompanySetupPage from './pages/CompanySetupPage';
+import { setCurrency } from './utils/money';
+import { LOCK_DELAY_SETTING, LOCK_DELAY_EVENT, parseLockDelay } from './utils/lockDelay';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 import ProductsPage from './pages/ProductsPage';
@@ -14,11 +27,13 @@ import ReturnsPage from './pages/ReturnsPage';
 import ActivityLogPage from './pages/ActivityLogPage';
 import UsersPage from './pages/UsersPage';
 import SettingsPage from './pages/SettingsPage';
+import ExportsPage from './pages/ExportsPage';
+import ReportsPage from './pages/ReportsPage';
 import POSPage from './pages/POSPage';
 import Sidebar from './components/Sidebar';
 import Toast from './components/Toast';
 
-function AppLayout() {
+function AppLayout({ onLock }) {
   const [page, setPage] = useState('dashboard');
   const [toast, setToast] = useState(null);
   const [posMode, setPosMode] = useState(false);
@@ -29,19 +44,25 @@ function AppLayout() {
 
   // Multi-boutiques
   const [stores, setStores] = useState([]);
-  const [currentStoreId, setCurrentStoreId] = useState(null);
+  // undefined = pas encore choisie · null = « Toutes les boutiques » (Admins) · id = une boutique
+  const [currentStoreId, setCurrentStoreId] = useState(undefined);
+  const multiStore = useFeature('multiStore');
 
   const loadStores = useCallback(async () => {
     const allStores = await window.api.stores.getAll();
     setStores(allStores);
-    // Si aucune boutique sélectionnée, prendre la par défaut
-    if (!currentStoreId && allStores.length > 0) {
-      const def = allStores.find(s => s.is_default) || allStores[0];
-      setCurrentStoreId(def.id);
-    }
+    // Boutique par défaut au démarrage, ou si la boutique choisie n'est plus proposée
+    // (supprimée, ou masquée après un passage à une licence sans multi-boutiques).
+    const def = allStores.find(s => s.is_default) || allStores[0];
+    setCurrentStoreId((cur) => {
+      if (cur === null && allStores.length > 1) return null;
+      if (cur && allStores.some(s => s.id === cur)) return cur;
+      return def ? def.id : null;
+    });
   }, []);
 
-  useEffect(() => { loadStores(); }, [loadStores]);
+  // Rechargées aussi quand la licence change (ex. Entreprise → Pro).
+  useEffect(() => { loadStores(); }, [loadStores, multiStore]);
 
   function handleStoreChange(storeId) {
     setCurrentStoreId(storeId);
@@ -60,6 +81,8 @@ function AppLayout() {
     suppliers:  <SuppliersPage  showToast={showToast} />,
     activity:   <ActivityLogPage showToast={showToast} />,
     users:      <UsersPage      showToast={showToast} />,
+    exports:    <ExportsPage    showToast={showToast} />,
+    reports:    <ReportsPage    showToast={showToast} />,
     settings:   <SettingsPage   showToast={showToast} stores={stores} reloadStores={loadStores} />,
   };
 
@@ -68,11 +91,17 @@ function AppLayout() {
     setPage(p);
   }
 
+  function openLicense() {
+    setPage('settings');
+    // La section Licence est dans Paramètres : on y amène directement.
+    setTimeout(() => document.getElementById('settings-license')?.scrollIntoView({ behavior: 'smooth' }), 50);
+  }
+
   // POS full-screen mode
   if (posMode) {
     return (
       <>
-        <POSPage showToast={showToast} storeId={currentStoreId} onExit={() => setPosMode(false)} />
+        <POSPage showToast={showToast} storeId={currentStoreId} onExit={() => setPosMode(false)} onLock={onLock} />
         {toast && <Toast key={toast.key} message={toast.message} type={toast.type} onClose={clearToast} />}
       </>
     );
@@ -86,46 +115,118 @@ function AppLayout() {
         stores={stores}
         currentStoreId={currentStoreId}
         onStoreChange={handleStoreChange}
+        onOpenLicense={openLicense}
+        onLock={onLock}
       />
-      <main className="main-content">{pages[page] || pages.dashboard}</main>
+      <main className="main-content">
+        <LicenseBanner onOpenLicense={openLicense} />
+        {pages[page] || pages.dashboard}
+      </main>
       {toast && <Toast key={toast.key} message={toast.message} type={toast.type} onClose={clearToast} />}
     </div>
   );
 }
 
 function AuthGate() {
-  const { user } = useAuth();
-  return user ? <AppLayout /> : <LoginPage />;
-}
+  const { user, logout } = useAuth();
+  const [lockMinutes, setLockMinutes] = useState(parseLockDelay(null));
 
-function AppRoot() {
-  const [checkingSetup, setCheckingSetup] = useState(true);
-  const [needsSetup, setNeedsSetup] = useState(false);
-
+  // Durée réglée dans Paramètres > Sécurité ; appliquée dès son enregistrement.
   useEffect(() => {
-    window.api.setup.needsSetup().then(needs => {
-      setNeedsSetup(needs);
-      setCheckingSetup(false);
-    });
+    window.api.settings.get(LOCK_DELAY_SETTING).then((v) => setLockMinutes(parseLockDelay(v)));
+    const onChange = (e) => setLockMinutes(parseLockDelay(e.detail));
+    window.addEventListener(LOCK_DELAY_EVENT, onChange);
+    return () => window.removeEventListener(LOCK_DELAY_EVENT, onChange);
   }, []);
 
-  if (checkingSetup) {
-    return (
-      <div className="app-loader">
-        <div className="loader-pulse" />
-        <p>Chargement de StockFlow…</p>
-      </div>
-    );
-  }
+  const { locked, lockedManually, lockNow, unlock } = useInactivityLock(!!user, lockMinutes * 60 * 1000);
 
-  if (needsSetup) {
-    return <SetupPage onComplete={() => setNeedsSetup(false)} />;
-  }
+  // Ctrl+L : verrouiller tout de suite (ex. caissier qui s'absente).
+  useEffect(() => {
+    if (!user) return undefined;
+    const onKey = (e) => {
+      if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'l') {
+        e.preventDefault();
+        lockNow();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [user, lockNow]);
+  return (
+    <>
+      {locked && user && (
+        <LockScreen currentUser={user} minutes={lockedManually ? null : lockMinutes} onUnlock={unlock} onSwitchUser={logout} />
+      )}
+      {/* inert désactive tout focus/clic/clavier sur l'app pendant le verrou */}
+      <div {...(locked ? { inert: '' } : {})}>
+        {user ? <AppLayout onLock={lockNow} /> : <LoginPage />}
+      </div>
+    </>
+  );
+}
+
+// Vérification de la licence pendant l'utilisation : une licence limitée peut
+// arriver à sa fin alors que le logiciel reste ouvert plusieurs jours.
+const LICENSE_RECHECK_MS = 60 * 60 * 1000;
+
+function AppRoot() {
+  // phase: 'loading' | 'license' | 'expired' | 'clock' | 'cgu' | 'setup' | 'company' | 'ready'
+  const [phase, setPhase] = useState('loading');
+  const [license, setLicense] = useState(null);
+  const [cguPrevious, setCguPrevious] = useState(null);
+
+  const phaseForLicense = (status) => ({
+    not_activated: 'license',
+    invalid:       'license',
+    expired:       'expired',
+    clock_error:   'clock',
+  }[status.state]);
+
+  const checkAll = useCallback(async () => {
+    const status = await window.api.license.getStatus();
+    setLicense(status);
+    if (!status.canAccess) { setPhase(phaseForLicense(status)); return; }
+    // Les CGU sont redemandées dès que leur version change.
+    const cguVersion = await window.api.settings.get('cgu_version');
+    if (cguVersion !== CGU_VERSION) { setCguPrevious(cguVersion || null); setPhase('cgu'); return; }
+    const needs = await window.api.setup.needsSetup();
+    if (needs) { setPhase('setup'); return; }
+    if (await window.api.company.needsProfile()) { setPhase('company'); return; }
+    const company = await window.api.company.get();
+    setCurrency(company.currency);
+    setPhase('ready');
+  }, []);
+
+  const refreshLicense = useCallback(async () => {
+    const status = await window.api.license.getStatus();
+    setLicense(status);
+    if (!status.canAccess) setPhase(phaseForLicense(status));
+    return status;
+  }, []);
+
+  useEffect(() => { checkAll(); }, [checkAll]);
+
+  useEffect(() => {
+    if (phase !== 'ready') return undefined;
+    const id = setInterval(refreshLicense, LICENSE_RECHECK_MS);
+    return () => clearInterval(id);
+  }, [phase, refreshLicense]);
+
+  if (phase === 'loading') return <SplashScreen />;
+  if (phase === 'license') return <LicenseActivationPage status={license} onActivated={checkAll} />;
+  if (phase === 'expired') return <LicenseExpiredPage    status={license} onActivated={checkAll} />;
+  if (phase === 'clock')   return <ClockErrorPage        status={license} onRetry={checkAll} />;
+  if (phase === 'cgu')     return <CGUPage previousVersion={cguPrevious} onDone={checkAll} />;
+  if (phase === 'setup')   return <SetupPage             onComplete={checkAll} />;
+  if (phase === 'company') return <CompanySetupPage      onDone={checkAll} />;
 
   return (
-    <AuthProvider>
-      <AuthGate />
-    </AuthProvider>
+    <LicenseProvider status={license} refresh={refreshLicense}>
+      <AuthProvider>
+        <AuthGate />
+      </AuthProvider>
+    </LicenseProvider>
   );
 }
 

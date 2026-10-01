@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { useDateFilter } from '../hooks/useDateFilter';
 import { fCurrency, fDate } from '../utils/format';
 import { useConfirm } from '../hooks/useConfirm';
+import { money, currencySymbol } from '../utils/money';
 
 const PAGE_SIZE = 20;
 
@@ -105,8 +106,8 @@ export default function SalesPage({ showToast, storeId }) {
     });
     if (r.success) {
       const msg = r.discountAmount > 0
-        ? `Vente créée — ${fCurrency(r.total)} F (remise: ${fCurrency(r.discountAmount)} F)`
-        : `Vente créée — ${fCurrency(r.total)} F`;
+        ? `Vente créée — ${money(r.total)} (remise: ${money(r.discountAmount)})`
+        : `Vente créée — ${money(r.total)}`;
       showToast(msg, 'success');
       setCart([]); setClientId(''); setDiscountType('none'); setDiscountValue(0);
       setModalOpen(false);
@@ -160,7 +161,7 @@ export default function SalesPage({ showToast, storeId }) {
   function discountLabel(sale) {
     if (!sale.discount_type || !sale.discount_amount) return null;
     if (sale.discount_type === 'percent') return `-${sale.discount_value}%`;
-    return `-${fCurrency(sale.discount_amount)} F`;
+    return `-${money(sale.discount_amount)}`;
   }
 
   return (
@@ -169,8 +170,8 @@ export default function SalesPage({ showToast, storeId }) {
         <div>
           <h1 className="page__title">Ventes</h1>
           <p className="page__sub">
-            {total} ventes — Total : {fCurrency(totalAmount)} F
-            {totalDiscounts > 0 && <span className="muted"> (remises : {fCurrency(totalDiscounts)} F)</span>}
+            {total} ventes — Total : {money(totalAmount)}
+            {totalDiscounts > 0 && <span className="muted"> (remises : {money(totalDiscounts)})</span>}
           </p>
         </div>
         <div className="page__actions">
@@ -204,7 +205,7 @@ export default function SalesPage({ showToast, storeId }) {
         <div className="table-wrap">
           <table className="table">
             <thead>
-              <tr><th>#</th><th>Date</th><th>Client</th><th>Vendeur</th><th className="num">Remise</th><th className="num">Total (F)</th><th></th></tr>
+              <tr><th>#</th><th>Date</th><th>Client</th><th>Vendeur</th><th className="num">Remise</th><th className="num">Total ({currencySymbol()})</th><th></th></tr>
             </thead>
             <tbody>
               {loading ? (
@@ -266,7 +267,7 @@ export default function SalesPage({ showToast, storeId }) {
             <select value={selectedProduct} onChange={e => setSelectedProduct(e.target.value)} className="sale-form__select">
               <option value="">Sélectionner un produit…</option>
               {products.filter(p => p.quantity > 0).map(p => (
-                <option key={p.id} value={p.id}>{p.name}{p.barcode ? ` [${p.barcode}]` : ''} — {fCurrency(p.price)} F (stock: {p.quantity})</option>
+                <option key={p.id} value={p.id}>{p.name}{p.barcode ? ` [${p.barcode}]` : ''} — {money(p.price)} (stock: {p.quantity})</option>
               ))}
             </select>
             <input type="number" min="1" value={qty} onChange={e => setQty(Math.max(1, Number(e.target.value)))} className="sale-form__qty" />
@@ -327,7 +328,7 @@ export default function SalesPage({ showToast, storeId }) {
                       </span>
                       {discountAmount > 0 && (
                         <span className="discount-section__preview">
-                          = -{fCurrency(discountAmount)} F
+                          = -{money(discountAmount)}
                         </span>
                       )}
                     </div>
@@ -341,7 +342,7 @@ export default function SalesPage({ showToast, storeId }) {
                     return promoSavings > 0 ? (
                       <div className="cart__total-line cart__total-line--promo">
                         <span>★ Économies promotions</span>
-                        <span className="mono">-{fCurrency(promoSavings)} F</span>
+                        <span className="mono">-{money(promoSavings)}</span>
                       </div>
                     ) : null;
                   })()}
@@ -349,17 +350,17 @@ export default function SalesPage({ showToast, storeId }) {
                     <>
                       <div className="cart__total-line">
                         <span>Sous-total</span>
-                        <span className="mono">{fCurrency(subtotal)} F</span>
+                        <span className="mono">{money(subtotal)}</span>
                       </div>
                       <div className="cart__total-line cart__total-line--discount">
                         <span>Remise {discountType === 'percent' ? `(${discountValue}%)` : ''}</span>
-                        <span className="mono">-{fCurrency(discountAmount)} F</span>
+                        <span className="mono">-{money(discountAmount)}</span>
                       </div>
                     </>
                   )}
                   <div className="cart__total">
                     <span>Total à payer</span>
-                    <span className="cart__total-value">{fCurrency(finalTotal)} F</span>
+                    <span className="cart__total-value">{money(finalTotal)}</span>
                   </div>
                 </div>
               </div>
@@ -385,8 +386,8 @@ export default function SalesPage({ showToast, storeId }) {
                 <strong>Remise :</strong>{' '}
                 <span className="badge badge--discount">
                   {detailModal.discount_type === 'percent'
-                    ? `${detailModal.discount_value}% (-${fCurrency(detailModal.discount_amount)} F)`
-                    : `-${fCurrency(detailModal.discount_amount)} F`}
+                    ? `${detailModal.discount_value}% (-${money(detailModal.discount_amount)})`
+                    : `-${money(detailModal.discount_amount)}`}
                 </span>
               </p>
             )}
@@ -410,17 +411,17 @@ export default function SalesPage({ showToast, storeId }) {
                 <>
                   <div className="cart__total-line">
                     <span>Sous-total</span>
-                    <span className="mono">{fCurrency(detailModal.subtotal || (detailModal.total + detailModal.discount_amount))} F</span>
+                    <span className="mono">{money(detailModal.subtotal || (detailModal.total + detailModal.discount_amount))}</span>
                   </div>
                   <div className="cart__total-line cart__total-line--discount">
                     <span>Remise</span>
-                    <span className="mono">-{fCurrency(detailModal.discount_amount)} F</span>
+                    <span className="mono">-{money(detailModal.discount_amount)}</span>
                   </div>
                 </>
               )}
               <div className="cart__total">
                 <span>Total</span>
-                <span className="cart__total-value">{fCurrency(detailModal.total)} F</span>
+                <span className="cart__total-value">{money(detailModal.total)}</span>
               </div>
             </div>
 

@@ -1,10 +1,11 @@
+const { formatMoney } = require('../../shared/currency');
 module.exports = function register(ipcMain, db, log) {
   ipcMain.handle('promotions:getAll', () => db.getAllPromotions());
   ipcMain.handle('promotions:getActive', () => db.getActivePromotions());
   ipcMain.handle('promotions:getForProduct', (_e, pid) => db.getPromotionForProduct(pid));
   ipcMain.handle('promotions:create', (_e, d) => {
     const r = db.createPromotion(d);
-    if (r.success) log('create', 'promotion', `Promotion "${d.name}" créée (${d.type === 'percent' ? d.value + '%' : d.value + ' F'} — ${d.scope})`);
+    if (r.success) log('create', 'promotion', `Promotion "${d.name}" créée (${d.type === 'percent' ? d.value + '%' : formatMoney(d.value, db.getCompany().currency)} — ${d.scope})`);
     return r;
   });
   ipcMain.handle('promotions:update', (_e, id, d) => {
