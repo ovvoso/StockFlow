@@ -308,3 +308,7 @@
 .reg-feed__title small { font-size: 12px; font-weight: 600; color: var(--text-3); }
 .reg-feed__list { flex: 1; min-height: 0; overflow-y: auto; margin-right: -8px !important; padding-right: 8px !important; scrollbar-width: thin; }
 .reg-feed__more { justify-content: center; border-bottom: none !important; }
+/* Écarts de caisse */
+.diff--neg { color: var(--danger) !important; }
+.diff--pos { color: var(--warning) !important; }
+.diff--ok { color: var(--success) !important; }

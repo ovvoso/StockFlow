@@ -36,6 +36,7 @@ const RESERVED = {
   'activity:getLog':      { feature: 'activityLog' },
   'activity:getStats':    { feature: 'activityLog' },
   'activity:clear':       { feature: 'activityLog' },
+  'cash:listSessions':    { feature: 'reports' },
   'drive:status':         { feature: 'driveBackup', fallback: () => ({ connected: false, unavailable: true }) },
   'drive:connect':        { feature: 'driveBackup' },
   'drive:disconnect':     { feature: 'driveBackup' },
@@ -58,7 +59,7 @@ const STATUS_TTL_MS = 60 * 1000;
 
 // Actions qui modifient les données : après leur succès, les écrans ouverts
 // (ce poste et les Caisses reliées) sont prévenus pour se mettre à jour.
-const MUTATION = /^(create|update|delete|toggle|set|save|restore|clear|seed|import|cancel|revoke|reactivate|rename|mark|setup|activate)/i;
+const MUTATION = /^(create|update|delete|toggle|set|save|restore|clear|seed|import|cancel|revoke|reactivate|rename|mark|setup|activate|open|close|movement)/i;
 function isMutation(channel) {
   const action = channel.split(':')[1] || '';
   return MUTATION.test(action) && channel !== 'station:setCurrentUser';

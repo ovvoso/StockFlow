@@ -841,3 +841,36 @@
 }
 .lock-btn-switch:hover { background: var(--bg-hover); color: var(--text-1); }
 .pos-header__lock:hover { background: var(--accent-bg); color: var(--accent); border-color: var(--accent); }
+
+/* ── Mode Caisse : moyen de paiement et session de caisse ──── */
+.pos-method { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 10px 0 6px; }
+.pos-method__btn {
+  padding: 10px 6px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--bg-2); color: var(--text-2); font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.pos-method__btn:hover { border-color: var(--accent); color: var(--text-1); }
+.pos-method__btn--active { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); }
+.pos-method__ref {
+  width: 100%; margin-bottom: 8px; padding: 9px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--bg-2); color: var(--text-1); font-family: inherit; font-size: 13px; outline: none;
+}
+.pos-method__ref:focus { border-color: var(--accent); }
+.pos-cash { display: flex; align-items: center; gap: 8px; }
+.pos-cash__state { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--text-3); }
+.pos-cash__state::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); }
+.pos-cash__state--open { color: var(--success); }
+.pos-cash__state--open::before { background: var(--success); }
+
+.cash-dialog { display: flex; flex-direction: column; gap: 14px; }
+.cash-dialog p { margin: 0; font-size: 14px; color: var(--text-2); }
+.cash-dialog--done { align-items: center; text-align: center; }
+.cash-dialog__check { font-size: 34px; color: var(--success); }
+.cash-dialog__actions { display: flex; gap: 10px; }
+.cash-dialog__type { align-self: flex-start; }
+.cash-amount { display: flex; align-items: center; gap: 10px; }
+.cash-amount__input {
+  flex: 1; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--bg-2); color: var(--text-1); font-family: 'JetBrains Mono', monospace; font-size: 24px; font-weight: 700; outline: none;
+}
+.cash-amount__input:focus { border-color: var(--accent); }
+.cash-amount__unit { font-size: 16px; font-weight: 700; color: var(--text-3); }

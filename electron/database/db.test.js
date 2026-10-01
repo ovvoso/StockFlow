@@ -186,3 +186,72 @@ test('stock : vente au-delà du stock affiché (par défaut) avec alerte, ou ref
   assert.equal(db.createSale({ items: [{ product_id: p.id, quantity: 1 }] }).success, false, 'stock strict');
   db.closeDb();
 });
+
+test('clôture : session par caissier, attendu, écart à l’aveugle, alerte au-delà du seuil', async () => {
+  freshDir();
+  const db = freshDb();
+  await db.initialize();
+  db.createSuperAdmin('gerant', 'secret123');
+  db.createUser('awa', 'caisse123', 'user');
+  const gerant = db.getAllUsers().find((u) => u.username === 'gerant').id;
+  const awa = db.getAllUsers().find((u) => u.username === 'awa').id;
+  db.createProduct({ name: 'Riz', price: 10000, quantity: 100 });
+  const riz = db.getAllProducts().find((p) => p.name === 'Riz').id;
+  const sell = (method) => db.createSale({ items: [{ product_id: riz, quantity: 1 }], created_by: awa, payment_method: method, require_session: true });
+
+  // Pas de vente au Mode Caisse sans ouverture.
+  assert.equal(sell('cash').code, 'SESSION_REQUIRED');
+  assert.equal(db.openSession({ registerCode: 'C1', userId: awa, openingFloat: 20000 }).success, true);
+  assert.equal(db.lastOpeningFloat('C1'), 20000);
+
+  sell('cash'); sell('cash'); sell('mobile'); sell('card');
+  // Mouvements : réservés aux Admins, motif obligatoire.
+  assert.equal(db.addCashMovement({ registerCode: 'C1', userId: awa, type: 'out', amount: 5000, reason: 'x' }).success, false);
+  assert.equal(db.addCashMovement({ registerCode: 'C1', userId: gerant, cashierId: awa, type: 'out', amount: 5000, reason: '' }).success, false);
+  assert.equal(db.addCashMovement({ registerCode: 'C1', userId: gerant, cashierId: awa, type: 'out', amount: 5000, reason: 'Dépôt banque' }).success, true);
+  assert.equal(db.addCashMovement({ registerCode: 'C1', userId: gerant, cashierId: awa, type: 'in', amount: 2000, reason: 'Monnaie' }).success, true);
+
+  // Attendu = 20 000 + 2 × 10 000 (espèces) + 2 000 − 5 000 = 37 000 ; compté 34 000 → manque de 3 000.
+  const r = db.closeSession({ registerCode: 'C1', userId: awa, countedCash: 34000 });
+  assert.equal(r.success, true);
+  assert.equal(r.z.expected, undefined, 'le ticket Z ne révèle pas l’attendu');
+  assert.equal(r.z.difference, undefined, 'ni l’écart');
+  assert.deepEqual([r.z.byMethod.cash.total, r.z.byMethod.mobile.total, r.z.byMethod.card.total], [20000, 10000, 10000]);
+  const s = db.listCashSessions()[0];
+  assert.deepEqual([s.expected_cash, s.counted_cash, s.difference], [37000, 34000, -3000]);
+  assert.ok(db.getNotifications({}).notifications.some((n) => n.type === 'cash_difference'), 'alerte au-delà de 1 000');
+  assert.equal(sell('cash').code, 'SESSION_REQUIRED', 'session close : nouvelle ouverture nécessaire');
+  db.closeDb();
+});
+
+test('clôture : petit écart sous le seuil, sans alerte ; vente hors Mode Caisse sans session', async () => {
+  freshDir();
+  const db = freshDb();
+  await db.initialize();
+  db.createUser('moussa', 'x12345', 'user');
+  const moussa = db.getAllUsers().find((u) => u.username === 'moussa').id;
+  db.createProduct({ name: 'Pain', price: 250, quantity: 10 });
+  const pain = db.getAllProducts().find((p) => p.name === 'Pain').id;
+  assert.equal(db.createSale({ items: [{ product_id: pain, quantity: 1 }], created_by: moussa }).success, true, 'vente du back-office');
+  db.openSession({ registerCode: 'C1', userId: moussa, openingFloat: 0 });
+  db.createSale({ items: [{ product_id: pain, quantity: 1 }], created_by: moussa, require_session: true });
+  db.closeSession({ registerCode: 'C1', userId: moussa, countedCash: 225 });
+  assert.equal(db.listCashSessions()[0].difference, -25);
+  assert.equal(db.getNotifications({}).notifications.filter((n) => n.type === 'cash_difference').length, 0);
+  db.closeDb();
+});
+
+test('mouvement d’espèces par le gérant sur la session ouverte d’un caissier', async () => {
+  freshDir();
+  const db = freshDb();
+  await db.initialize();
+  db.createSuperAdmin('gerant', 'secret123');
+  db.createUser('awa', 'caisse123', 'user');
+  const gerant = db.getAllUsers().find((u) => u.username === 'gerant').id;
+  const awa = db.getAllUsers().find((u) => u.username === 'awa').id;
+  db.openSession({ registerCode: 'C2', userId: awa, openingFloat: 10000 });
+  assert.equal(db.addCashMovement({ registerCode: 'C2', userId: gerant, type: 'out', amount: 4000, reason: 'Dépôt à la banque' }).success, true);
+  db.closeSession({ registerCode: 'C2', userId: awa, countedCash: 6000 });
+  assert.equal(db.listCashSessions()[0].difference, 0, 'la sortie a bien été imputée à la session d’Awa');
+  db.closeDb();
+});

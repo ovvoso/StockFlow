@@ -10,6 +10,7 @@ const { formatAmount, formatMoney } = require('../shared/currency');
 const { formatTicket } = require('../shared/ticket');
 
 const TICKET_WIDTH = 302; // 80mm en pixels @ 96dpi
+const PAY_LABELS = { cash: 'Espèces', mobile: 'Mobile Money', card: 'Carte' };
 
 // Devise du ticket en cours (fixée au début de buildReceiptHTML).
 let currency = null;
@@ -154,6 +155,7 @@ function buildReceiptHTML(sale, items, ctx) {
       <span>TOTAL TTC</span>
       <span>${money(sale.total)}</span>
     </div>
+    <div class="total-row"><span>Payé par</span><span>${PAY_LABELS[sale.payment_method] || 'Espèces'}${sale.payment_ref ? ` (${esc(sale.payment_ref)})` : ''}</span></div>
   </div>
 
   <hr class="divider"/>
@@ -237,4 +239,69 @@ async function exportReceiptPDF(sale, items, storeInfo) {
   return { success: true, path: filePath };
 }
 
-module.exports = { buildReceiptHTML, printReceipt, exportReceiptPDF };
+// ── Ticket Z (clôture d'une session de caisse) ────────────────
+// Remis au caissier : fond, ventes par moyen de paiement, mouvements et espèces
+// comptées. Ni attendu ni écart : le comptage se fait à l'aveugle.
+const METHOD_LABELS = { cash: 'Espèces', mobile: 'Mobile Money', card: 'Carte' };
+
+function fmtDateTime(sqlDate) {
+  if (!sqlDate) return '';
+  return fmtDate(sqlDate.includes('T') ? sqlDate : `${sqlDate.replace(' ', 'T')}Z`);
+}
+
+function buildZHTML(z, ctx) {
+  const company = ctx?.company || {};
+  currency = company.currency;
+  const rows = Object.entries(z.byMethod).map(([m, v]) => `
+    <div class="total-row"><span>${METHOD_LABELS[m]} (${v.count})</span><span>${money(v.total)}</span></div>`).join('');
+  const salesTotal = Object.values(z.byMethod).reduce((n, v) => n + v.total, 0);
+  return `<!DOCTYPE html><html><head><meta charset="UTF-8"/><style>
+  @page { size: 80mm auto; margin: 0; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Courier New', Consolas, monospace; font-size: 12px; width: ${TICKET_WIDTH}px; padding: 12px 10px; color: #000; background: #fff; line-height: 1.5; }
+  .center { text-align: center; } .bold { font-weight: bold; }
+  .title { font-size: 18px; font-weight: bold; letter-spacing: 2px; margin: 4px 0; }
+  .divider { border: none; border-top: 1px dashed #000; margin: 8px 0; }
+  .divider-thick { border: none; border-top: 2px solid #000; margin: 8px 0; }
+  .total-row { display: flex; justify-content: space-between; }
+  .grand { font-size: 15px; font-weight: bold; }
+  .sign { margin-top: 26px; display: flex; justify-content: space-between; font-size: 11px; }
+</style></head><body>
+  <div class="center">
+    <div class="bold">${esc(company.name || 'StockFlow')}</div>
+    <div class="title">TICKET Z</div>
+    <div>Clôture n° ${z.id}</div>
+  </div>
+  <hr class="divider-thick"/>
+  <div class="total-row"><span>Caisse</span><span>${esc(z.registerCode)}</span></div>
+  <div class="total-row"><span>Caissier</span><span>${esc(z.user || '')}</span></div>
+  <div class="total-row"><span>Ouverture</span><span>${fmtDateTime(z.openedAt)}</span></div>
+  <div class="total-row"><span>Clôture</span><span>${fmtDateTime(z.closedAt)}</span></div>
+  <hr class="divider"/>
+  <div class="total-row bold"><span>Fond de caisse</span><span>${money(z.openingFloat)}</span></div>
+  <hr class="divider"/>
+  ${rows}
+  <div class="total-row bold"><span>Total des ventes</span><span>${money(salesTotal)}</span></div>
+  <hr class="divider"/>
+  <div class="total-row"><span>Entrées d'espèces</span><span>${money(z.cashIn)}</span></div>
+  <div class="total-row"><span>Sorties d'espèces</span><span>${money(z.cashOut)}</span></div>
+  <hr class="divider-thick"/>
+  <div class="total-row grand"><span>ESPÈCES COMPTÉES</span><span>${money(z.counted)}</span></div>
+  <div class="sign"><span>Caissier</span><span>Responsable</span></div>
+</body></html>`;
+}
+
+async function printZ(z, ctx) {
+  const html = buildZHTML(z, ctx);
+  const win = new BrowserWindow({ show: false, width: TICKET_WIDTH + 40, height: 800, webPreferences: { nodeIntegration: false, contextIsolation: true } });
+  await win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+  await new Promise((r) => setTimeout(r, 400));
+  return new Promise((resolve) => {
+    win.webContents.print(
+      { silent: false, printBackground: true, pageSize: { width: 80000, height: 297000 }, margins: { marginType: 'none' } },
+      (success, failureReason) => { win.close(); resolve(success ? { success: true } : { success: false, error: failureReason || 'Impression annulée' }); },
+    );
+  });
+}
+
+module.exports = { buildReceiptHTML, printReceipt, exportReceiptPDF, buildZHTML, printZ };

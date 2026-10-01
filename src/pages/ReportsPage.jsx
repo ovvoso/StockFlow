@@ -5,8 +5,9 @@ import {
 } from 'recharts';
 import { money, currencySymbol } from '../utils/money';
 import { useDataRefresh } from '../context/DataRefreshContext';
+import ClosingsReport from './ClosingsReport';
 
-const TABS = ['Journalier', 'Mensuel', 'Annuel'];
+const TABS = ['Journalier', 'Mensuel', 'Annuel', 'Clôtures'];
 const MONTHS_SHORT = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Jun', 'Jul', 'Aoû', 'Sep', 'Oct', 'Nov', 'Déc'];
 const MONTHS_FULL  = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
 const DAYS_FR      = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
@@ -108,7 +109,7 @@ export default function ReportsPage({ showToast }) {
       <div className="page__header">
         <div>
           <h1 className="page__title">Rapports de ventes</h1>
-          <p className="page__sub">Analyse journalière, mensuelle et annuelle</p>
+          <p className="page__sub">Ventes et clôtures de caisse</p>
         </div>
       </div>
 
@@ -513,6 +514,9 @@ export default function ReportsPage({ showToast }) {
           )}
         </div>
       )}
+
+      {/* ═══ CLÔTURES ═══ */}
+      {tab === 3 && <ClosingsReport />}
     </div>
   );
 }

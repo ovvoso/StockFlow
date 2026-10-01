@@ -25,6 +25,7 @@ const { getSetting, setSetting, seedDemoData } = require('./settings');
 const company = require('./company');
 const register = require('./register');
 const linkedRegisters = require('./linkedRegisters');
+const cashSessions = require('./cashSessions');
 
 function isReady() { return getDb() !== null; }
 function getDbPath() { return _dbPath; }
@@ -318,6 +319,35 @@ function migrate() {
     last_seen_at TEXT,
     revoked_at TEXT
   )`);
+  // Argent en caisse : sessions, mouvements d'espèces, moyen de paiement des ventes.
+  db.run(`CREATE TABLE IF NOT EXISTS cash_sessions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    register_code TEXT NOT NULL,
+    user_id INTEGER NOT NULL,
+    opening_float REAL NOT NULL DEFAULT 0,
+    opened_at TEXT DEFAULT (datetime('now')),
+    closed_at TEXT,
+    counted_cash REAL,
+    expected_cash REAL,
+    difference REAL
+  )`);
+  db.run(`CREATE TABLE IF NOT EXISTS cash_movements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id INTEGER NOT NULL,
+    type TEXT NOT NULL,
+    amount REAL NOT NULL,
+    reason TEXT NOT NULL,
+    user_id INTEGER,
+    created_at TEXT DEFAULT (datetime('now')),
+    FOREIGN KEY (session_id) REFERENCES cash_sessions(id)
+  )`);
+  db.run('CREATE INDEX IF NOT EXISTS idx_cash_sessions_open ON cash_sessions(register_code, user_id, closed_at)');
+  if (!hasCol('sales', 'payment_method'))
+    db.run("ALTER TABLE sales ADD COLUMN payment_method TEXT DEFAULT 'cash'");
+  if (!hasCol('sales', 'payment_ref'))
+    db.run('ALTER TABLE sales ADD COLUMN payment_ref TEXT DEFAULT NULL');
+  if (!hasCol('sales', 'cash_session_id'))
+    db.run('ALTER TABLE sales ADD COLUMN cash_session_id INTEGER DEFAULT NULL');
   if (!hasCol('linked_registers', 'last_user'))
     db.run('ALTER TABLE linked_registers ADD COLUMN last_user TEXT DEFAULT NULL');
 
@@ -390,6 +420,7 @@ module.exports = withTransactions({
   ...company,
   ...register,
   ...linkedRegisters,
+  ...cashSessions,
   ...activityLog,
   ...notifications,
   getDashboard,

@@ -36,7 +36,7 @@ function getSaleItems(saleId) {
   `, [saleId]);
 }
 
-function createSale({ client_id, items, created_by, discount_type, discount_value, store_id }, { registerCode: fromRegister } = {}) {
+function createSale({ client_id, items, created_by, discount_type, discount_value, store_id, payment_method, payment_ref, require_session }, { registerCode: fromRegister } = {}) {
   const db = getDb();
   const { getSetting } = require('./settings');
   const tvaEnabled = getSetting('tva_enabled') === '1';
@@ -78,11 +78,20 @@ function createSale({ client_id, items, created_by, discount_type, discount_valu
   const { getRegister, nextTicketSeq } = require('./register');
   // Vente d'une Caisse reliée : son code (fourni par le Poste principal, jamais par l'interface).
   const registerCode = fromRegister || getRegister().code;
+
+  // Mode Caisse : la vente appartient à la session de caisse ouverte du caissier.
+  const { getOpenSession, PAYMENT_METHODS } = require('./cashSessions');
+  const method = PAYMENT_METHODS.includes(payment_method) ? payment_method : 'cash';
+  const session = created_by ? getOpenSession(registerCode, created_by) : null;
+  if (require_session && !session) {
+    return { success: false, code: 'SESSION_REQUIRED', error: 'Ouvrez la caisse (fond de caisse) avant de vendre.' };
+  }
   const ticketSeq = nextTicketSeq(registerCode);
 
   db.run(
-    'INSERT INTO sales (client_id, subtotal, discount_type, discount_value, discount_amount, total, created_by, store_id, register_code, ticket_seq) VALUES (?,?,?,?,?,?,?,?,?,?)',
-    [client_id || null, subtotal, dType, dValue, discountAmount, total, created_by || null, store_id || null, registerCode, ticketSeq]
+    'INSERT INTO sales (client_id, subtotal, discount_type, discount_value, discount_amount, total, created_by, store_id, register_code, ticket_seq, payment_method, payment_ref, cash_session_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+    [client_id || null, subtotal, dType, dValue, discountAmount, total, created_by || null, store_id || null, registerCode, ticketSeq,
+      method, method === 'mobile' ? String(payment_ref || '').trim().slice(0, 40) || null : null, session?.id || null]
   );
   const saleId = lastId();
 

@@ -98,6 +98,36 @@ _Avoid_: client, terminal, esclave, caisse secondaire
 Rattachement d'une Caisse reliée à un Poste principal au moyen d'un code temporaire affiché sur le Poste principal.
 _Avoid_: jumelage, connexion, enregistrement
 
+### Argent en caisse
+
+**Session de caisse**:
+Service d'un caissier sur une caisse, de son ouverture (avec un fond de caisse) à sa clôture ; chaque vente du Mode Caisse appartient à une session.
+_Avoid_: service, shift, journée de caisse
+
+**Fond de caisse**:
+Espèces déposées dans le tiroir à l'ouverture d'une session pour rendre la monnaie.
+_Avoid_: fonds de roulement, monnaie de départ
+
+**Moyen de paiement**:
+Façon dont le client règle une vente : Espèces, Mobile Money ou Carte ; seules les espèces se retrouvent dans le tiroir.
+_Avoid_: mode de règlement, type de paiement
+
+**Mouvement d'espèces**:
+Entrée ou sortie d'espèces du tiroir hors vente (dépôt banque, dépense, apport de monnaie), avec un motif, enregistrée par un Admin.
+_Avoid_: opération de caisse, décaissement
+
+**Clôture**:
+Fin d'une session : le caissier compte son tiroir à l'aveugle et saisit le montant ; StockFlow calcule l'attendu et l'écart.
+_Avoid_: fermeture de caisse, arrêté de caisse
+
+**Écart de caisse**:
+Différence entre les espèces comptées et les espèces attendues à la clôture ; au-delà d'un seuil, le gérant est prévenu.
+_Avoid_: manque, différence, erreur de caisse
+
+**Ticket Z**:
+Récapitulatif imprimé d'une session clôturée : fond, ventes par moyen de paiement, mouvements, espèces comptées.
+_Avoid_: rapport Z, ticket de clôture
+
 **Numéro de ticket**:
 Code de la caisse suivi d'un compteur propre à cette caisse (C1-000042) ; jamais réutilisé, même pour une vente annulée.
 _Avoid_: numéro de reçu, numéro de vente, ID de vente

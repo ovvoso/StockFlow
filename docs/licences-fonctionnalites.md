@@ -13,6 +13,7 @@ Référence de ce que débloque chaque type de licence. Vocabulaire : voir [CONT
 | Fonctionnalité |
 |---|
 | Mode Caisse : rendu de monnaie, ticket imprimé ou PDF |
+| Sessions de caisse : ouverture (fond de caisse), moyens de paiement, entrées / sorties d'espèces, clôture à l'aveugle, ticket Z |
 | Produits, catégories, codes-barres, étiquettes code-barres (PDF) |
 | Ventes, achats, retours et avoirs |
 | Clients, fournisseurs |
@@ -34,6 +35,8 @@ Référence de ce que débloque chaque type de licence. Vocabulaire : voir [CONT
 | `driveBackup` | Sauvegarde Google Drive | — | ✅ | ✅ |
 | `multiStore` | Multi-boutiques | — | — | ✅ |
 | `linkedRegisters` | Caisses reliées à un Poste principal | — | — | ✅ |
+
+Les Rapports incluent l'historique des clôtures et l'analyse des écarts de caisse (Rapports › Clôtures).
 
 Le nombre maximal de Caisses reliées est inscrit dans la licence Entreprise (champ signé, saisi dans License Manager). Une licence qui n'en porte pas en autorise 2.
 
