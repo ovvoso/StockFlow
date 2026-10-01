@@ -39,7 +39,7 @@ function commitsSince(tag) {
     const [subject, body = ''] = c.split('\x1f');
     const m = subject.match(/^(\w+)(\([^)]*\))?(!)?:\s*(.+)$/);
     if (!m) return null;
-    return { type: m[1], breaking: Boolean(m[3]) || /BREAKING CHANGE/.test(body), description: m[4] };
+    return { type: m[1], breaking: Boolean(m[3]) || /^BREAKING[ -]CHANGE:/m.test(body), description: m[4] };
   }).filter((c) => c && c.type !== 'chore' || (c && c.breaking));
 }
 
