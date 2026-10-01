@@ -80,7 +80,9 @@ app.whenReady().then(async () => {
     setSetting: (k, v) => db.setSetting(k, v),
   });
   // Tous les canaux métier passent par ce garde : sans licence valide, ils refusent.
-  const guardedIpc = createGuardedIpc(ipcMain, licenseService);
+  const guardedIpc = createGuardedIpc(ipcMain, licenseService, {
+    getDefaultStoreId: () => db.getDefaultStore()?.id ?? null,
+  });
   require('./handlers/license')(guardedIpc, licenseService, () => guardedIpc.invalidate());
 
   require('./handlers/auth')(guardedIpc, db, log, () => guardedIpc.status());

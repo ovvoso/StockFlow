@@ -45,13 +45,17 @@ const RESERVED = {
   'drive:setAutoBackup':  { feature: 'driveBackup' },
   'stores:create':        { feature: 'multiStore' },
   'stores:setDefault':    { feature: 'multiStore' },
-  // Les boutiques secondaires restent en base mais ne sont plus proposées.
+  // Les boutiques secondaires restent en base mais ne sont plus proposées…
   'stores:getAll':        { feature: 'multiStore', filter: (stores) => stores.filter((s) => s.is_default) },
+  // …et une opération qui en viserait une est rattachée à la boutique principale.
+  'sales:create':         { feature: 'multiStore', toDefaultStore: true },
+  'purchases:create':     { feature: 'multiStore', toDefaultStore: true },
+  'returns:create':       { feature: 'multiStore', toDefaultStore: true },
 };
 
 const STATUS_TTL_MS = 60 * 1000;
 
-function createGuardedIpc(ipcMain, licenseService) {
+function createGuardedIpc(ipcMain, licenseService, { getDefaultStoreId = () => null } = {}) {
   let cached = null;
   let cachedAt = 0;
 
@@ -79,6 +83,10 @@ function createGuardedIpc(ipcMain, licenseService) {
         if (!status().canAccess) throw new Error('LICENSE_REQUIRED');
         if (reserved && !hasFeature(reserved.feature)) {
           if (reserved.filter) return reserved.filter(await fn(event, ...args));
+          if (reserved.toDefaultStore) {
+            const [data, ...rest] = args;
+            return fn(event, { ...data, store_id: getDefaultStoreId() }, ...rest);
+          }
           if (reserved.fallback) return reserved.fallback();
           throw new Error(`FEATURE_REQUIRED:${reserved.feature}`);
         }

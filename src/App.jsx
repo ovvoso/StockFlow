@@ -7,7 +7,7 @@ import SplashScreen from './pages/SplashScreen';
 import LicenseActivationPage from './pages/LicenseActivationPage';
 import LicenseExpiredPage from './pages/LicenseExpiredPage';
 import ClockErrorPage from './pages/ClockErrorPage';
-import { LicenseProvider } from './context/LicenseContext';
+import { LicenseProvider, useFeature } from './context/LicenseContext';
 import LicenseBanner from './components/license/LicenseBanner';
 import CGUPage from './pages/CGUPage';
 import { CGU_VERSION } from './data/cgu';
@@ -44,19 +44,25 @@ function AppLayout({ onLock }) {
 
   // Multi-boutiques
   const [stores, setStores] = useState([]);
-  const [currentStoreId, setCurrentStoreId] = useState(null);
+  // undefined = pas encore choisie · null = « Toutes les boutiques » (Admins) · id = une boutique
+  const [currentStoreId, setCurrentStoreId] = useState(undefined);
+  const multiStore = useFeature('multiStore');
 
   const loadStores = useCallback(async () => {
     const allStores = await window.api.stores.getAll();
     setStores(allStores);
-    // Si aucune boutique sélectionnée, prendre la par défaut
-    if (!currentStoreId && allStores.length > 0) {
-      const def = allStores.find(s => s.is_default) || allStores[0];
-      setCurrentStoreId(def.id);
-    }
+    // Boutique par défaut au démarrage, ou si la boutique choisie n'est plus proposée
+    // (supprimée, ou masquée après un passage à une licence sans multi-boutiques).
+    const def = allStores.find(s => s.is_default) || allStores[0];
+    setCurrentStoreId((cur) => {
+      if (cur === null && allStores.length > 1) return null;
+      if (cur && allStores.some(s => s.id === cur)) return cur;
+      return def ? def.id : null;
+    });
   }, []);
 
-  useEffect(() => { loadStores(); }, [loadStores]);
+  // Rechargées aussi quand la licence change (ex. Entreprise → Pro).
+  useEffect(() => { loadStores(); }, [loadStores, multiStore]);
 
   function handleStoreChange(storeId) {
     setCurrentStoreId(storeId);

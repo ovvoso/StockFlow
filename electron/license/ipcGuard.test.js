@@ -3,10 +3,10 @@ const assert = require('node:assert/strict');
 const { createGuardedIpc } = require('./ipcGuard');
 const { featuresFor } = require('../../shared/features');
 
-function setup(status) {
+function setup(status, defaultStoreId = 1) {
   const handlers = {};
   const fakeIpc = { handle: (channel, fn) => { handlers[channel] = fn; } };
-  const guarded = createGuardedIpc(fakeIpc, { getStatus: () => status });
+  const guarded = createGuardedIpc(fakeIpc, { getStatus: () => status }, { getDefaultStoreId: () => defaultStoreId });
   const call = (channel, ...args) => handlers[channel]({}, ...args);
   return { guarded, call, status };
 }
@@ -29,8 +29,8 @@ test('sans licence, la licence, le thème et la sauvegarde restent accessibles',
 
 test('avec licence, les canaux métier répondent', async () => {
   const { guarded, call } = setup(licensed('standard'));
-  guarded.handle('sales:create', (_e, x) => `vente ${x}`);
-  assert.equal(await call('sales:create', 42), 'vente 42');
+  guarded.handle('products:create', (_e, x) => `produit ${x}`);
+  assert.equal(await call('products:create', 42), 'produit 42');
 });
 
 test('après activation, invalidate() ouvre l\'accès sans attendre le cache', async () => {
@@ -74,4 +74,50 @@ test('Pro : les boutiques secondaires sont conservées mais seule la principale 
   const ent = setup(licensed('entreprise'));
   ent.guarded.handle('stores:getAll', () => stores);
   assert.equal((await ent.call('stores:getAll')).length, 2);
+});
+
+// Vérification exhaustive : chaque type de licence × chaque canal réservé.
+// Un canal répond normalement si et seulement si la licence inclut sa fonctionnalité.
+test('matrice complète : chaque licence a exactement ses fonctionnalités', async () => {
+  const { RESERVED } = require('./ipcGuard');
+  const { FEATURES } = require('../../shared/features');
+  const TYPES = ['trial_simple', 'trial_entreprise', 'standard', 'pro', 'entreprise'];
+  const REAL = Symbol('réponse réelle');
+  const report = [];
+
+  for (const type of TYPES) {
+    const { guarded, call } = setup(licensed(type), 1);
+    for (const [channel, r] of Object.entries(RESERVED)) {
+      guarded.handle(channel, (_e, data) => {
+        if (r.filter) return [{ id: 1, is_default: 1 }, { id: 2, is_default: 0 }];
+        if (r.toDefaultStore) return data.store_id === 2 ? REAL : 'rattachée à la principale';
+        return REAL;
+      });
+      const included = featuresFor(type)[r.feature];
+      let outcome;
+      try {
+        const res = await call(channel, { store_id: 2 });
+        outcome = res === REAL || (Array.isArray(res) && res.length === 2) ? 'complet' : 'neutralisé';
+      } catch (e) {
+        outcome = 'refusé';
+      }
+      if (included) {
+        assert.equal(outcome, 'complet', `${type} inclut « ${r.feature} » mais ${channel} est ${outcome}`);
+      } else {
+        assert.notEqual(outcome, 'complet', `${type} n'inclut pas « ${r.feature} » mais ${channel} répond`);
+      }
+    }
+    report.push(`${type.padEnd(16)} → ${Object.keys(FEATURES).filter((k) => featuresFor(type)[k]).join(', ') || '(aucune réservée)'}`);
+  }
+  console.log(report.join('\n'));
+});
+
+test('Entreprise → Pro : une vente visant une boutique secondaire va à la boutique principale', async () => {
+  const pro = setup(licensed('pro'), 1);
+  pro.guarded.handle('sales:create', (_e, d) => d.store_id);
+  assert.equal(await pro.call('sales:create', { store_id: 2, items: [] }), 1);
+
+  const ent = setup(licensed('entreprise'), 1);
+  ent.guarded.handle('sales:create', (_e, d) => d.store_id);
+  assert.equal(await ent.call('sales:create', { store_id: 2, items: [] }), 2);
 });
