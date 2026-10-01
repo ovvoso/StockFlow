@@ -197,3 +197,12 @@
 .upgrade__actions { display: flex; gap: 10px; margin-top: 4px; }
 .locked-card { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; }
 .locked-card p { flex: 1; margin: 0; font-size: 14px; color: var(--text-2); }
+
+/* Verrouillage immédiat (bouton cadenas) */
+.sidebar__session-btn {
+  width: 36px; height: 36px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: transparent; color: var(--text-3); cursor: pointer;
+  display: flex; align-items: center; justify-content: center; transition: all .15s; flex-shrink: 0;
+}
+.sidebar__session-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-bg); }
+.sidebar__user-info { flex: 1; min-width: 0; }

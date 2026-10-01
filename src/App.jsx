@@ -33,7 +33,7 @@ import POSPage from './pages/POSPage';
 import Sidebar from './components/Sidebar';
 import Toast from './components/Toast';
 
-function AppLayout() {
+function AppLayout({ onLock }) {
   const [page, setPage] = useState('dashboard');
   const [toast, setToast] = useState(null);
   const [posMode, setPosMode] = useState(false);
@@ -95,7 +95,7 @@ function AppLayout() {
   if (posMode) {
     return (
       <>
-        <POSPage showToast={showToast} storeId={currentStoreId} onExit={() => setPosMode(false)} />
+        <POSPage showToast={showToast} storeId={currentStoreId} onExit={() => setPosMode(false)} onLock={onLock} />
         {toast && <Toast key={toast.key} message={toast.message} type={toast.type} onClose={clearToast} />}
       </>
     );
@@ -110,6 +110,7 @@ function AppLayout() {
         currentStoreId={currentStoreId}
         onStoreChange={handleStoreChange}
         onOpenLicense={openLicense}
+        onLock={onLock}
       />
       <main className="main-content">
         <LicenseBanner onOpenLicense={openLicense} />
@@ -132,15 +133,28 @@ function AuthGate() {
     return () => window.removeEventListener(LOCK_DELAY_EVENT, onChange);
   }, []);
 
-  const { locked, unlock } = useInactivityLock(!!user, lockMinutes * 60 * 1000);
+  const { locked, lockedManually, lockNow, unlock } = useInactivityLock(!!user, lockMinutes * 60 * 1000);
+
+  // Ctrl+L : verrouiller tout de suite (ex. caissier qui s'absente).
+  useEffect(() => {
+    if (!user) return undefined;
+    const onKey = (e) => {
+      if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'l') {
+        e.preventDefault();
+        lockNow();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [user, lockNow]);
   return (
     <>
       {locked && user && (
-        <LockScreen currentUser={user} minutes={lockMinutes} onUnlock={unlock} onSwitchUser={logout} />
+        <LockScreen currentUser={user} minutes={lockedManually ? null : lockMinutes} onUnlock={unlock} onSwitchUser={logout} />
       )}
       {/* inert désactive tout focus/clic/clavier sur l'app pendant le verrou */}
       <div {...(locked ? { inert: '' } : {})}>
-        {user ? <AppLayout /> : <LoginPage />}
+        {user ? <AppLayout onLock={lockNow} /> : <LoginPage />}
       </div>
     </>
   );

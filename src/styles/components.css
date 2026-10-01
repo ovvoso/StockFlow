@@ -839,3 +839,4 @@
   cursor: pointer; transition: background .15s, color .15s;
 }
 .lock-btn-switch:hover { background: var(--bg-hover); color: var(--text-1); }
+.pos-header__lock:hover { background: var(--accent-bg); color: var(--accent); border-color: var(--accent); }

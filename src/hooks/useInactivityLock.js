@@ -14,6 +14,7 @@ const ACTIVITY_EVENTS = ['mousemove', 'mousedown', 'keydown', 'wheel', 'touchsta
  */
 export function useInactivityLock(isLoggedIn, delayMs = DEFAULT_DELAY) {
   const [locked, setLocked] = useState(false);
+  const [manual, setManual] = useState(false);
   const lastActivityRef = useRef(Date.now());
   const lockedRef = useRef(false);
 
@@ -21,9 +22,17 @@ export function useInactivityLock(isLoggedIn, delayMs = DEFAULT_DELAY) {
     if (lockedRef.current) return;
     if (Date.now() - lastActivityRef.current >= delayMs) {
       lockedRef.current = true;
+      setManual(false);
       setLocked(true);
     }
   }, [delayMs]);
+
+  /** Verrouillage immédiat (bouton cadenas, Ctrl+L). */
+  const lockNow = useCallback(() => {
+    lockedRef.current = true;
+    setManual(true);
+    setLocked(true);
+  }, []);
 
   const unlock = useCallback(() => {
     lastActivityRef.current = Date.now();
@@ -61,5 +70,5 @@ export function useInactivityLock(isLoggedIn, delayMs = DEFAULT_DELAY) {
     };
   }, [isLoggedIn, check]);
 
-  return { locked, unlock };
+  return { locked, lockedManually: manual, lockNow, unlock };
 }

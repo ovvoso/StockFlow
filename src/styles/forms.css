@@ -280,3 +280,14 @@
 }
 .lock-delay__opt:hover { border-color: var(--accent); color: var(--text-1); }
 .lock-delay__opt--active { background: var(--accent-bg); color: var(--accent); border-color: var(--accent); }
+
+/* ── Champ mot de passe avec œil ───────────────────────────── */
+.pwd-field { position: relative; width: 100%; }
+.pwd-field input { width: 100%; padding-right: 44px !important; }
+.pwd-field__eye {
+  position: absolute; top: 50%; right: 8px; transform: translateY(-50%);
+  display: flex; align-items: center; justify-content: center;
+  padding: 6px; background: none; border: none; border-radius: 6px;
+  color: var(--text-3); cursor: pointer; transition: color .15s;
+}
+.pwd-field__eye:hover { color: var(--accent); }

@@ -2,8 +2,9 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import AppLogo from '../components/AppLogo';
 import { money, currencySymbol } from '../utils/money';
+import { LockIcon } from '../components/Sidebar';
 
-export default function POSPage({ showToast, storeId, onExit }) {
+export default function POSPage({ showToast, storeId, onExit, onLock }) {
   const { user } = useAuth();
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -249,6 +250,9 @@ export default function POSPage({ showToast, storeId, onExit }) {
         <div className="pos-header__left">
           <button className="pos-header__exit" onClick={onExit} title="Quitter la caisse (F10)">
             ✕
+          </button>
+          <button className="pos-header__exit pos-header__lock" onClick={onLock} title="Verrouiller (Ctrl+L)" aria-label="Verrouiller la session">
+            <LockIcon />
           </button>
           <span className="pos-header__title"><AppLogo size={24} className="pos-header__logo" /> StockFlow Caisse</span>
         </div>

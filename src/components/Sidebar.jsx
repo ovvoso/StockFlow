@@ -25,7 +25,16 @@ const NAV = [
 
 const ROLE_LEVEL = { user: 1, admin: 2, superadmin: 3 };
 
-export default function Sidebar({ currentPage, onNavigate, stores, currentStoreId, onStoreChange, onOpenLicense }) {
+export function LockIcon({ size = 16 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+    </svg>
+  );
+}
+
+export default function Sidebar({ currentPage, onNavigate, stores, currentStoreId, onStoreChange, onOpenLicense, onLock }) {
   const { user, logout, isSuperAdmin, isAdmin } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const level = ROLE_LEVEL[user?.role] || 0;
@@ -126,6 +135,9 @@ export default function Sidebar({ currentPage, onNavigate, stores, currentStoreI
             <span className="sidebar__user-name">{user?.username}</span>
             <span className={`sidebar__user-role ${roleClass}`}>{roleBadge}</span>
           </div>
+          <button className="sidebar__session-btn" onClick={onLock} title="Verrouiller (Ctrl+L)" aria-label="Verrouiller la session">
+            <LockIcon />
+          </button>
           <button className="sidebar__logout" onClick={logout} title="Déconnexion">⏻</button>
         </div>
       </div>

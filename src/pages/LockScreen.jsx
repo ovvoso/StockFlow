@@ -42,7 +42,7 @@ export default function LockScreen({ currentUser, minutes, onUnlock, onSwitchUse
         </div>
         <h2 className="lock-title">Session verrouillée</h2>
         <p className="lock-message">
-          Verrouillée après {minutes} minutes d'inactivité.<br />
+          {minutes ? <>Verrouillée après {minutes} minutes d'inactivité.<br /></> : null}
           Connecté en tant que <strong>{currentUser?.username}</strong>
         </p>
 

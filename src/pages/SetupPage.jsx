@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import AppLogo from '../components/AppLogo';
+import PasswordInput from '../components/PasswordInput';
 
 export default function SetupPage({ onComplete }) {
   const [step, setStep] = useState(1);
@@ -70,11 +71,11 @@ export default function SetupPage({ onComplete }) {
             </div>
             <div className="form-group">
               <label>Mot de passe</label>
-              <input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Minimum 6 caractères" />
+              <PasswordInput value={password} onChange={e => setPassword(e.target.value)} placeholder="Minimum 6 caractères" />
             </div>
             <div className="form-group">
               <label>Confirmer le mot de passe</label>
-              <input type="password" value={confirm} onChange={e => setConfirm(e.target.value)} placeholder="Retapez le mot de passe" />
+              <PasswordInput value={confirm} onChange={e => setConfirm(e.target.value)} placeholder="Retapez le mot de passe" />
             </div>
             <div style={{ display: 'flex', gap: 10 }}>
               <button type="button" className="btn btn--ghost" onClick={() => setStep(1)}>Retour</button>
