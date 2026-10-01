@@ -1,5 +1,11 @@
 # Historique des versions — StockFlow
 
+## 3.1.1 — 2026-10-01
+
+### Corrections
+
+- Scan des codes-barres en AZERTY et scan sans curseur dans le Mode Caisse
+
 ## 3.1.0 — 2026-10-01
 
 ### Nouveautés
