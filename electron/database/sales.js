@@ -36,7 +36,7 @@ function getSaleItems(saleId) {
   `, [saleId]);
 }
 
-function createSale({ client_id, items, created_by, discount_type, discount_value, store_id }) {
+function createSale({ client_id, items, created_by, discount_type, discount_value, store_id }, { registerCode: fromRegister } = {}) {
   const db = getDb();
   const { getSetting } = require('./settings');
   const tvaEnabled = getSetting('tva_enabled') === '1';
@@ -72,7 +72,8 @@ function createSale({ client_id, items, created_by, discount_type, discount_valu
 
   // Numéro de ticket propre à la caisse (dans la transaction de la vente : pas de doublon).
   const { getRegister, nextTicketSeq } = require('./register');
-  const registerCode = getRegister().code;
+  // Vente d'une Caisse reliée : son code (fourni par le Poste principal, jamais par l'interface).
+  const registerCode = fromRegister || getRegister().code;
   const ticketSeq = nextTicketSeq(registerCode);
 
   db.run(

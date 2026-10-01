@@ -1,0 +1,50 @@
+import React, { useState } from 'react';
+import AuthScreen from '../components/license/AuthScreen';
+
+// Caisse reliée qui ne peut pas travailler avec son Poste principal.
+const MESSAGES = {
+  PRINCIPAL_UNREACHABLE: {
+    title: 'Poste principal injoignable',
+    text: 'Vérifiez que le Poste principal est allumé, que StockFlow y est ouvert, et que cette caisse est sur le même réseau.',
+  },
+  REGISTER_REVOKED: {
+    title: 'Caisse révoquée',
+    text: 'Le Poste principal ne reconnaît plus cette caisse. Pour la réutiliser, reliez-la à nouveau avec un nouveau code.',
+  },
+  VERSION_MISMATCH: {
+    title: 'Mise à jour nécessaire',
+    text: 'Cette caisse et le Poste principal n\'ont pas la même version de StockFlow. Installez la même version sur les deux postes.',
+  },
+  FEATURE_REQUIRED: {
+    title: 'Licence du Poste principal',
+    text: 'La licence du Poste principal n\'inclut pas les caisses reliées (licence Entreprise).',
+  },
+  PRINCIPAL_NOT_READY: {
+    title: 'Poste principal à terminer',
+    text: 'Terminez l\'installation du Poste principal (licence, conditions d\'utilisation, Super Admin, profil entreprise), puis réessayez.',
+  },
+};
+
+export default function LinkErrorPage({ code, principalName, onRetry }) {
+  const [busy, setBusy] = useState(false);
+  const m = MESSAGES[code] || MESSAGES.PRINCIPAL_UNREACHABLE;
+
+  async function retry() { setBusy(true); await onRetry(); setBusy(false); }
+
+  async function relink() {
+    await window.api.station.forgetPairing();
+    window.api.station.relaunch();
+  }
+
+  return (
+    <AuthScreen wide title={m.title} subtitle={principalName ? `Poste principal : ${principalName}` : undefined}>
+      <p className="lic-help">{m.text}</p>
+      <button type="button" className="lp-submit" onClick={retry} disabled={busy}>
+        {busy ? <span className="lp-submit__spinner" /> : <span>Réessayer</span>}
+      </button>
+      {(code === 'REGISTER_REVOKED' || code === 'PRINCIPAL_UNREACHABLE') && (
+        <button type="button" className="lic-import__switch" onClick={relink}>Relier cette caisse à un autre Poste principal</button>
+      )}
+    </AuthScreen>
+  );
+}

@@ -24,6 +24,7 @@ const { getDashboard } = require('./dashboard');
 const { getSetting, setSetting, seedDemoData } = require('./settings');
 const company = require('./company');
 const register = require('./register');
+const linkedRegisters = require('./linkedRegisters');
 
 function isReady() { return getDb() !== null; }
 function getDbPath() { return _dbPath; }
@@ -306,6 +307,17 @@ function migrate() {
     db.run('ALTER TABLE sales ADD COLUMN ticket_seq INTEGER DEFAULT NULL');
   register.migrateLegacySales();
   db.run('CREATE UNIQUE INDEX IF NOT EXISTS idx_sales_ticket ON sales(register_code, ticket_seq)');
+  // Caisses reliées au Poste principal (docs/adr/0003).
+  db.run(`CREATE TABLE IF NOT EXISTS linked_registers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    machine_id TEXT,
+    token_hash TEXT NOT NULL UNIQUE,
+    created_at TEXT DEFAULT (datetime('now')),
+    last_seen_at TEXT,
+    revoked_at TEXT
+  )`);
 
   const storeCount = queryOne('SELECT COUNT(*) as c FROM stores');
   if (storeCount && storeCount.c === 0) {
@@ -375,6 +387,7 @@ module.exports = withTransactions({
   ...stores,
   ...company,
   ...register,
+  ...linkedRegisters,
   ...activityLog,
   ...notifications,
   getDashboard,

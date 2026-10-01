@@ -974,3 +974,22 @@
   color: var(--accent); font-family: inherit; font-size: inherit; font-weight: 600;
   text-decoration: underline; cursor: pointer;
 }
+
+/* ── Rôle du poste et appairage ────────────────────────────── */
+.role-choices { width: 100%; display: flex; flex-direction: column; gap: 10px; margin: 6px 0 8px; }
+.role-choice {
+  width: 100%; text-align: left; display: flex; flex-direction: column; gap: 4px;
+  padding: 14px 16px; background: var(--bg-2); color: var(--text-1);
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+  font-family: inherit; cursor: pointer; transition: border-color .15s, background .15s;
+}
+.role-choice:hover { border-color: var(--accent); }
+.role-choice--active { border-color: var(--accent); background: var(--accent-bg); }
+.role-choice__title { font-size: 15px; font-weight: 700; }
+.role-choice__text { font-size: 13px; color: var(--text-2); line-height: 1.5; }
+.pairing { width: 100%; display: flex; flex-direction: column; gap: 14px; }
+.pairing__section { display: flex; flex-direction: column; gap: 8px; }
+.pairing__row { display: flex; gap: 8px; }
+.pairing__row .lp-field__input { flex: 1; }
+.pairing__retry { width: auto; padding: 10px 16px; }
+.pairing__code { font-family: 'JetBrains Mono', monospace; font-size: 22px; letter-spacing: 4px; text-align: center; }

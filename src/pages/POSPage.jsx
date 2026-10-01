@@ -5,7 +5,7 @@ import { money, currencySymbol } from '../utils/money';
 import { LockIcon } from '../components/Sidebar';
 import { formatTicket } from '../../shared/ticket';
 
-export default function POSPage({ showToast, storeId, onExit, onLock }) {
+export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel = 'Quitter la caisse (F10)' }) {
   const { user } = useAuth();
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -251,7 +251,7 @@ export default function POSPage({ showToast, storeId, onExit, onLock }) {
       {/* ── Header bar ──────────────────────────────────────── */}
       <div className="pos-header">
         <div className="pos-header__left">
-          <button className="pos-header__exit" onClick={onExit} title="Quitter la caisse (F10)">
+          <button className="pos-header__exit" onClick={onExit} title={exitLabel} aria-label={exitLabel}>
             ✕
           </button>
           <button className="pos-header__exit pos-header__lock" onClick={onLock} title="Verrouiller (Ctrl+L)" aria-label="Verrouiller la session">

@@ -59,6 +59,13 @@ module.exports = function register(ipcMain, db, log, pdf, receipt) {
   }));
 
   // ── REÇU / TICKET DE CAISSE ───────────────────────────────
+  // Données d'un ticket, pour qu'une Caisse reliée l'imprime sur sa propre imprimante.
+  ipcMain.handle('receipt:data', (_e, saleId) => {
+    const sale = db.getSaleById(saleId);
+    if (!sale) return null;
+    return { sale, items: db.getSaleItems(saleId), ctx: getDocContext(sale.store_id) };
+  });
+
   ipcMain.handle('receipt:print', async (_e, saleId) => {
     const sale = db.getSaleById(saleId);
     if (!sale) return { success: false, error: 'Vente introuvable' };

@@ -1,0 +1,119 @@
+// Bout en bout : un vrai Poste principal (HTTPS local) et une Caisse reliée.
+// Lancé dans le Node d'Electron (better-sqlite3) : npm run test:db
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const Module = require('module');
+const selfsigned = require('selfsigned');
+
+const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-net-'));
+const realLoad = Module._load;
+Module._load = function load(request, ...rest) {
+  if (request === 'electron') return { app: { getPath: () => userData, isPackaged: false } };
+  return realLoad.call(this, request, ...rest);
+};
+
+const db = require('../database');
+const { createGuardedIpc } = require('../license/ipcGuard');
+const { featuresFor } = require('../../shared/features');
+const { createPrincipalServer } = require('./server');
+const client = require('./client');
+
+const PORT = 47900;
+const VERSION = '9.9.9';
+let server;
+let principal;
+let pairing;
+let guarded;
+
+function licensed(type) {
+  return { canAccess: true, license: { type, features: featuresFor(type) } };
+}
+
+test.before(async () => {
+  await db.initialize();
+  db.setupCompany({ name: 'Supermarché Test', currency: 'XOF' });
+  db.createProduct({ name: 'Riz 5kg', price: 4000, quantity: 50 });
+  db.createSuperAdmin('gerant', 'secret123');
+  db.setSetting('drive_refresh_token', 'NE-DOIT-PAS-SORTIR');
+
+  principal = { status: licensed('entreprise') };
+  const fakeIpc = { handle: () => {} };
+  guarded = createGuardedIpc(fakeIpc, { getStatus: () => principal.status }, { getDefaultStoreId: () => db.getDefaultStore()?.id });
+  const log = () => {};
+  for (const h of ['auth', 'products', 'sales', 'settings', 'company', 'register', 'stores', 'promotions', 'clients']) {
+    require(`../handlers/${h}`)(guarded, db, log, () => principal.status);
+  }
+  require('../handlers/exports')(guarded, db, log, {}, {});
+  guarded.handle('license:getStatus', () => principal.status);
+
+  server = createPrincipalServer({ db, guardedIpc: guarded, certDir: path.join(userData, 'station'), appVersion: VERSION, port: PORT, discoveryPort: PORT + 1 });
+  await server.start();
+});
+
+test.after(() => { server?.stop(); db.closeDb(); });
+
+test('appairage : code faux refusé, bon code accepté, caisse C2 attribuée', async () => {
+  const { code } = server.startPairing();
+  await assert.rejects(client.pair({ host: '127.0.0.1', port: PORT, code: 'AAAA-AAAA', name: 'Caisse 2', machineId: 'SF-X', version: VERSION }), /Code incorrect/);
+  pairing = await client.pair({ host: '127.0.0.1', port: PORT, code: code.toLowerCase(), name: 'Caisse 2', machineId: 'SF-X', version: VERSION });
+  assert.equal(pairing.register.code, 'C2');
+  assert.equal(pairing.principal.name, 'Supermarché Test');
+  assert.equal(pairing.principal.fingerprint, server.fingerprint);
+  // Un code ne sert qu'une fois.
+  await assert.rejects(client.pair({ host: '127.0.0.1', port: PORT, code, name: 'Autre', version: VERSION }), /Aucun appairage/);
+});
+
+test('découverte : la caisse trouve le Poste principal sur le réseau', async () => {
+  const found = await client.discover(1500, PORT + 1);
+  assert.ok(found.some((p) => p.name === 'Supermarché Test' && p.port === PORT), JSON.stringify(found));
+});
+
+test('la caisse vend via le Poste principal : ticket C2, stock commun', async () => {
+  const products = await client.rpc(pairing, VERSION, 'products:getAll', []);
+  const riz = products.find((p) => p.name === 'Riz 5kg');
+  const sale = await client.rpc(pairing, VERSION, 'sales:create', [{ items: [{ product_id: riz.id, quantity: 2 }] }]);
+  assert.equal(sale.success, true);
+  assert.deepEqual([sale.register_code, sale.ticket_seq], ['C2', 1]);
+  assert.equal(db.getAllProducts().find((p) => p.id === riz.id).quantity, 48, 'stock décompté sur le Poste principal');
+  assert.deepEqual(await client.rpc(pairing, VERSION, 'register:get', []), { code: 'C2', name: 'Caisse 2' });
+  const data = await client.rpc(pairing, VERSION, 'receipt:data', [sale.id]);
+  assert.equal(data.sale.register_code, 'C2');
+});
+
+test('une caisse ne peut ni administrer ni lire les secrets', async () => {
+  await assert.rejects(client.rpc(pairing, VERSION, 'auth:createUser', ['pirate', 'x', 'admin']), /NOT_ALLOWED/);
+  await assert.rejects(client.rpc(pairing, VERSION, 'settings:get', ['drive_refresh_token']), /NOT_ALLOWED/);
+  assert.equal(await client.rpc(pairing, VERSION, 'settings:get', ['tva_enabled']), null);
+});
+
+test('connexion du caissier, et blocage après des essais répétés', async () => {
+  assert.equal((await client.rpc(pairing, VERSION, 'auth:login', ['gerant', 'secret123'])).success, true);
+  for (let i = 0; i < 5; i++) await client.rpc(pairing, VERSION, 'auth:login', ['gerant', 'faux']);
+  const r = await client.rpc(pairing, VERSION, 'auth:login', ['gerant', 'secret123']);
+  assert.match(r.error, /Trop d'essais/);
+});
+
+test('certificat épinglé : un autre poste présentant un autre certificat est refusé', async () => {
+  const other = selfsigned.generate([{ name: 'commonName', value: 'Imposteur' }], { days: 1, keySize: 2048 }).cert;
+  const forged = { ...pairing, principal: { ...pairing.principal, certPem: other } };
+  await assert.rejects(client.rpc(forged, VERSION, 'products:getAll', []), /PRINCIPAL_UNREACHABLE/);
+});
+
+test('version différente, licence sans caisses reliées, caisse révoquée : refusées', async () => {
+  await assert.rejects(client.rpc(pairing, '1.0.0', 'products:getAll', []), /VERSION_MISMATCH/);
+  principal.status = licensed('pro');
+  guarded.invalidate(); // comme après l'import d'une nouvelle licence
+  await assert.rejects(client.rpc(pairing, VERSION, 'products:getAll', []), /FEATURE_REQUIRED/);
+  principal.status = licensed('entreprise');
+  guarded.invalidate();
+  assert.equal(db.revokeLinkedRegister('C2').success, true);
+  await assert.rejects(client.rpc(pairing, VERSION, 'products:getAll', []), /REGISTER_REVOKED/);
+});
+
+test('Poste principal injoignable : erreur explicite', async () => {
+  const away = { ...pairing, principal: { ...pairing.principal, port: PORT + 50 } };
+  await assert.rejects(client.rpc(away, VERSION, 'products:getAll', []), /PRINCIPAL_UNREACHABLE/);
+});

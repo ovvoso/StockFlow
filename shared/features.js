@@ -12,6 +12,7 @@ const FEATURES = {
   activityLog: { label: "Journal d'activité",                      minTier: 'pro' },
   driveBackup: { label: 'Sauvegarde Google Drive',                 minTier: 'pro' },
   multiStore:  { label: 'Multi-boutiques',                         minTier: 'entreprise' },
+  linkedRegisters: { label: 'Caisses reliées à un Poste principal', minTier: 'entreprise' },
 };
 
 const TIERS = ['standard', 'pro', 'entreprise'];

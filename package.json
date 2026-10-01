@@ -11,7 +11,7 @@
     "build:react": "webpack --mode production --config webpack.config.js",
     "build": "npm run build:react && set CSC_IDENTITY_AUTO_DISCOVERY=false&& electron-builder --win --publish never",
     "pack": "electron-builder --dir",
-    "test": "node --test \"electron/license/*.test.js\" && npm run test:db",
+    "test": "node --test \"electron/license/*.test.js\" electron/station/station.test.js && npm run test:db",
     "postinstall": "electron-builder install-app-deps",
     "test:db": "node scripts/test-db.js"
   },
@@ -20,6 +20,7 @@
     "better-sqlite3": "^12.11.1",
     "jsbarcode": "^3.11.6",
     "recharts": "^3.8.1",
+    "selfsigned": "^2.4.1",
     "xlsx": "^0.18.5"
   },
   "devDependencies": {

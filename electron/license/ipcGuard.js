@@ -10,10 +10,11 @@
  * pour qu'un appel direct (console, script) ne contourne rien.
  */
 
-// Canaux utilisables sans licence : la licence elle-même, la lecture du thème
+// Canaux utilisables sans licence : la licence elle-même, le choix du rôle du poste
+// (premier écran d'une installation neuve), la lecture du thème
 // (chargé avant tout écran) et la sauvegarde des données proposée sur l'écran
 // « licence expirée ».
-const OPEN_CHANNELS = new Set(['settings:get', 'backup:save', 'backup:info']);
+const OPEN_CHANNELS = new Set(['settings:get', 'backup:save', 'backup:info', 'station:setRole']);
 
 // Canal → fonctionnalité réservée. `fallback` : réponse neutre au lieu d'un refus,
 // pour les données conservées mais inactives après un passage à une licence inférieure.
@@ -68,6 +69,10 @@ function createGuardedIpc(ipcMain, licenseService, { getDefaultStoreId = () => n
     return cached;
   }
 
+  // Toutes les actions enregistrées, déjà enveloppées par les contrôles de licence :
+  // le Poste principal les exécute aussi pour le compte d'une Caisse reliée.
+  const registry = new Map();
+
   function hasFeature(key) {
     return status().license?.features?.[key] === true;
   }
@@ -75,11 +80,12 @@ function createGuardedIpc(ipcMain, licenseService, { getDefaultStoreId = () => n
   return {
     handle(channel, fn) {
       if (channel.startsWith('license:') || OPEN_CHANNELS.has(channel)) {
+        registry.set(channel, fn);
         ipcMain.handle(channel, fn);
         return;
       }
       const reserved = RESERVED[channel];
-      ipcMain.handle(channel, async (event, ...args) => {
+      const guarded = async (event, ...args) => {
         if (!status().canAccess) throw new Error('LICENSE_REQUIRED');
         if (reserved && !hasFeature(reserved.feature)) {
           if (reserved.filter) return reserved.filter(await fn(event, ...args));
@@ -91,7 +97,15 @@ function createGuardedIpc(ipcMain, licenseService, { getDefaultStoreId = () => n
           throw new Error(`FEATURE_REQUIRED:${reserved.feature}`);
         }
         return fn(event, ...args);
-      });
+      };
+      registry.set(channel, guarded);
+      ipcMain.handle(channel, guarded);
+    },
+    /** Exécute une action enregistrée (utilisé pour les Caisses reliées). */
+    invoke(channel, event, ...args) {
+      const fn = registry.get(channel);
+      if (!fn) throw new Error(`Action inconnue : ${channel}`);
+      return fn(event, ...args);
     },
     status,
     hasFeature,

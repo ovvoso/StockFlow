@@ -1,0 +1,105 @@
+/**
+ * Rôle du poste et caisses reliées (docs/adr/0003).
+ *
+ * registerCommon   : sur tous les postes (choix du rôle, appairage d'une caisse).
+ * registerPrincipal: sur un Poste unique / principal (serveur des caisses, gestion).
+ */
+const os = require('os');
+const client = require('../station/client');
+const { createPrincipalServer } = require('../station/server');
+const { getMachineId } = require('../license/machine');
+
+function localAddresses() {
+  const out = [];
+  for (const list of Object.values(os.networkInterfaces())) {
+    for (const i of list || []) if (i.family === 'IPv4' && !i.internal) out.push(i.address);
+  }
+  return out;
+}
+
+function registerCommon(ipcMain, { station, app }) {
+  ipcMain.handle('station:get', () => {
+    const pairing = station.getPairing();
+    return {
+      role: station.getRole(),
+      principal: pairing ? { name: pairing.principal.name, host: pairing.principal.host } : null,
+      register: pairing?.register || null,
+      addresses: localAddresses(),
+      hostname: os.hostname(),
+    };
+  });
+
+  // Préférences propres au poste (ex. thème), y compris sur une Caisse reliée.
+  ipcMain.handle('station:getLocal', (_e, key) => station.getLocal(key));
+  ipcMain.handle('station:setLocal', (_e, key, value) => station.setLocal(key, value));
+
+  ipcMain.handle('station:discover', () => client.discover());
+
+  ipcMain.handle('station:pair', async (_e, { host, port, code, name }) => {
+    try {
+      const result = await client.pair({
+        host, port: Number(port) || require('../station/config').HTTPS_PORT,
+        code, name, machineId: getMachineId(), version: app.getVersion(),
+      });
+      station.savePairing(result);
+      return { success: true, register: result.register, principalName: result.principal.name };
+    } catch (err) {
+      const unreachable = /ECONNREFUSED|ETIMEDOUT|EHOSTUNREACH|TIMEOUT|ENETUNREACH/.test(err.code || err.message);
+      return { success: false, error: unreachable ? 'Poste principal injoignable à cette adresse.' : err.message };
+    }
+  });
+
+  ipcMain.handle('station:forgetPairing', () => {
+    if (station.getRole() !== 'register') return { success: false };
+    station.forgetPairing();
+    return { success: true };
+  });
+
+  // Après un appairage ou un changement de rôle : redémarrage dans le nouveau rôle.
+  ipcMain.handle('station:relaunch', () => { app.relaunch(); app.exit(0); });
+}
+
+function registerPrincipal(guardedIpc, { db, log, station, app }) {
+  let server = null;
+  const ensureServer = () => {
+    if (!server) {
+      server = createPrincipalServer({
+        db, guardedIpc, log,
+        certDir: require('path').join(app.getPath('userData'), 'station'),
+        appVersion: app.getVersion(),
+      });
+    }
+    return server;
+  };
+  if (station.getRole() === 'principal') ensureServer().start();
+
+  // Choix du rôle : installation neuve, ou passage Poste unique ⇄ Poste principal.
+  // (Devenir Caisse reliée passe par l'appairage.)
+  guardedIpc.handle('station:setRole', (_e, role) => {
+    const current = station.getRole();
+    const allowed = current === null
+      ? ['single', 'principal'].includes(role)
+      : ['single', 'principal'].includes(current) && ['single', 'principal'].includes(role);
+    if (!allowed) return { success: false, error: 'Changement de rôle non autorisé.' };
+    station.setRole(role);
+    if (role === 'principal') ensureServer().start();
+    else server?.stop();
+    log('update', 'settings', `Rôle du poste : ${role === 'principal' ? 'Poste principal' : 'Poste unique'}`);
+    return { success: true };
+  });
+
+  guardedIpc.handle('station:startPairing', () => {
+    if (station.getRole() !== 'principal') return { success: false, error: 'Ce poste n\'est pas un Poste principal.' };
+    if (!guardedIpc.hasFeature('linkedRegisters')) return { success: false, error: 'FEATURE_REQUIRED:linkedRegisters' };
+    return { success: true, ...ensureServer().startPairing(), addresses: localAddresses() };
+  });
+  guardedIpc.handle('station:cancelPairing', () => { server?.cancelPairing(); return { success: true }; });
+  guardedIpc.handle('station:listRegisters', () => db.listLinkedRegisters());
+  guardedIpc.handle('station:revokeRegister', (_e, code) => {
+    const r = db.revokeLinkedRegister(code);
+    if (r.success) log('delete', 'settings', `Caisse reliée ${code} révoquée`);
+    return r;
+  });
+}
+
+module.exports = { registerCommon, registerPrincipal };

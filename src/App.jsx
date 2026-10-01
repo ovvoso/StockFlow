@@ -13,6 +13,10 @@ import CGUPage from './pages/CGUPage';
 import { CGU_VERSION } from './data/cgu';
 import SetupPage from './pages/SetupPage';
 import CompanySetupPage from './pages/CompanySetupPage';
+import RolePage from './pages/RolePage';
+import PairingPage from './pages/PairingPage';
+import LinkErrorPage from './pages/LinkErrorPage';
+import { StationProvider, useStation } from './context/StationContext';
 import { setCurrency } from './utils/money';
 import { LOCK_DELAY_SETTING, LOCK_DELAY_EVENT, parseLockDelay } from './utils/lockDelay';
 import LoginPage from './pages/LoginPage';
@@ -33,7 +37,25 @@ import POSPage from './pages/POSPage';
 import Sidebar from './components/Sidebar';
 import Toast from './components/Toast';
 
+// Caisse reliée : vérifie la liaison avec le Poste principal sans quitter le Mode Caisse.
+const LINK_CHECK_MS = 10 * 1000;
+
+function useLinkStatus(active) {
+  const [online, setOnline] = useState(true);
+  useEffect(() => {
+    if (!active) return undefined;
+    const check = () => window.api.license.getStatus().then(() => setOnline(true), () => setOnline(false));
+    const id = setInterval(check, LINK_CHECK_MS);
+    return () => clearInterval(id);
+  }, [active]);
+  return online;
+}
+
 function AppLayout({ onLock }) {
+  const { role, principal } = useStation();
+  const { logout } = useAuth();
+  const isLinkedRegister = role === 'register';
+  const online = useLinkStatus(isLinkedRegister);
   const [page, setPage] = useState('dashboard');
   const [toast, setToast] = useState(null);
   const [posMode, setPosMode] = useState(false);
@@ -98,6 +120,21 @@ function AppLayout({ onLock }) {
   }
 
   // POS full-screen mode
+  // Caisse reliée : uniquement le Mode Caisse ; la croix déconnecte le caissier.
+  if (isLinkedRegister) {
+    return (
+      <>
+        {!online && (
+          <div className="link-banner" role="alert">
+            Poste principal « {principal?.name} » injoignable — les ventes reprendront dès le retour de la connexion.
+          </div>
+        )}
+        <POSPage showToast={showToast} storeId={currentStoreId} onExit={logout} exitLabel="Se déconnecter (F10)" onLock={onLock} />
+        {toast && <Toast key={toast.key} message={toast.message} type={toast.type} onClose={clearToast} />}
+      </>
+    );
+  }
+
   if (posMode) {
     return (
       <>
@@ -171,10 +208,17 @@ function AuthGate() {
 const LICENSE_RECHECK_MS = 60 * 60 * 1000;
 
 function AppRoot() {
-  // phase: 'loading' | 'license' | 'expired' | 'clock' | 'cgu' | 'setup' | 'company' | 'ready'
+  // phase: 'loading' | 'role' | 'pairing' | 'link' | 'license' | 'expired' | 'clock'
+  //        | 'cgu' | 'setup' | 'company' | 'ready'
   const [phase, setPhase] = useState('loading');
   const [license, setLicense] = useState(null);
   const [cguPrevious, setCguPrevious] = useState(null);
+  const [station, setStation] = useState(null);
+  const [linkError, setLinkError] = useState(null);
+
+  // Caisse reliée : erreurs de liaison avec le Poste principal (docs/adr/0003).
+  const LINK_CODES = ['PRINCIPAL_UNREACHABLE', 'REGISTER_REVOKED', 'VERSION_MISMATCH', 'FEATURE_REQUIRED'];
+  const linkCodeOf = (err) => LINK_CODES.find((c) => String(err?.message || err).includes(c)) || 'PRINCIPAL_UNREACHABLE';
 
   const phaseForLicense = (status) => ({
     not_activated: 'license',
@@ -184,6 +228,11 @@ function AppRoot() {
   }[status.state]);
 
   const checkAll = useCallback(async () => {
+    const st = await window.api.station.get();
+    setStation(st);
+    if (!st.role) { setPhase('role'); return; }
+    if (st.role === 'register') { await checkLinkedRegister(); return; }
+
     const status = await window.api.license.getStatus();
     setLicense(status);
     if (!status.canAccess) { setPhase(phaseForLicense(status)); return; }
@@ -198,8 +247,33 @@ function AppRoot() {
     setPhase('ready');
   }, []);
 
+  // Une Caisse reliée ne configure rien : licence, CGU, Super Admin et profil
+  // entreprise sont ceux du Poste principal.
+  async function checkLinkedRegister() {
+    try {
+      const status = await window.api.license.getStatus();
+      setLicense(status);
+      const ready = status.canAccess
+        && (await window.api.settings.get('cgu_version')) === CGU_VERSION
+        && !(await window.api.setup.needsSetup())
+        && !(await window.api.company.needsProfile());
+      if (!ready) { setLinkError('PRINCIPAL_NOT_READY'); setPhase('link'); return; }
+      const company = await window.api.company.get();
+      setCurrency(company.currency);
+      setPhase('ready');
+    } catch (err) {
+      setLinkError(linkCodeOf(err));
+      setPhase('link');
+    }
+  }
+
   const refreshLicense = useCallback(async () => {
-    const status = await window.api.license.getStatus();
+    let status;
+    try {
+      status = await window.api.license.getStatus();
+    } catch {
+      return null; // Caisse reliée momentanément coupée : signalé par le bandeau du Mode Caisse.
+    }
     setLicense(status);
     if (!status.canAccess) setPhase(phaseForLicense(status));
     return status;
@@ -214,6 +288,9 @@ function AppRoot() {
   }, [phase, refreshLicense]);
 
   if (phase === 'loading') return <SplashScreen />;
+  if (phase === 'role')    return <RolePage onChosen={checkAll} onChooseRegister={() => setPhase('pairing')} />;
+  if (phase === 'pairing') return <PairingPage hostname={station?.hostname} onBack={() => setPhase('role')} />;
+  if (phase === 'link')    return <LinkErrorPage code={linkError} principalName={station?.principal?.name} onRetry={checkAll} />;
   if (phase === 'license') return <LicenseActivationPage status={license} onActivated={checkAll} />;
   if (phase === 'expired') return <LicenseExpiredPage    status={license} onActivated={checkAll} />;
   if (phase === 'clock')   return <ClockErrorPage        status={license} onRetry={checkAll} />;
@@ -222,11 +299,13 @@ function AppRoot() {
   if (phase === 'company') return <CompanySetupPage      onDone={checkAll} />;
 
   return (
-    <LicenseProvider status={license} refresh={refreshLicense}>
-      <AuthProvider>
-        <AuthGate />
-      </AuthProvider>
-    </LicenseProvider>
+    <StationProvider station={station}>
+      <LicenseProvider status={license} refresh={refreshLicense}>
+        <AuthProvider>
+          <AuthGate />
+        </AuthProvider>
+      </LicenseProvider>
+    </StationProvider>
   );
 }
 
