@@ -16,7 +16,6 @@ import CompanySetupPage from './pages/CompanySetupPage';
 import RolePage from './pages/RolePage';
 import PairingPage from './pages/PairingPage';
 import LinkErrorPage from './pages/LinkErrorPage';
-import AutoUpdate from './components/AutoUpdate';
 import { StationProvider, useStation } from './context/StationContext';
 import { DataRefreshProvider } from './context/DataRefreshContext';
 import { setCurrency } from './utils/money';
@@ -50,7 +49,7 @@ function useLinkStatus(active) {
     if (!active) return undefined;
     const check = () => window.api.license.getStatus().then(
       () => setOnline(true),
-      (err) => setOnline(String(err?.message).includes('VERSION_MISMATCH') ? 'update' : false),
+      () => setOnline(false),
     );
     const id = setInterval(check, LINK_CHECK_MS);
     return () => clearInterval(id);
@@ -132,8 +131,7 @@ function AppLayout({ onLock }) {
   if (isLinkedRegister) {
     return (
       <>
-        {online === 'update' && <AutoUpdate />}
-        {online === false && (
+        {!online && (
           <div className="link-banner" role="alert">
             Poste principal « {principal?.name} » injoignable — les ventes reprendront dès le retour de la connexion.
           </div>
@@ -289,6 +287,23 @@ function AppRoot() {
   }, []);
 
   useEffect(() => { checkAll(); }, [checkAll]);
+
+  // Caisse reliée : une erreur de liaison qui demande un écran dédié (version
+  // différente → mise à jour automatique, caisse révoquée, licence) y bascule,
+  // y compris depuis l'écran de connexion.
+  useEffect(() => {
+    if (station?.role !== 'register' || phase !== 'ready') return undefined;
+    const SERIOUS = ['VERSION_MISMATCH', 'REGISTER_REVOKED', 'FEATURE_REQUIRED'];
+    const onError = (msg) => {
+      const code = SERIOUS.find((c) => String(msg).includes(c));
+      if (code) { setLinkError(code); setPhase('link'); }
+    };
+    const check = () => window.api.license.getStatus().catch((err) => onError(err?.message));
+    const onEvent = (e) => onError(e.detail);
+    window.addEventListener('stockflow:link-error', onEvent);
+    const id = setInterval(check, 10000);
+    return () => { clearInterval(id); window.removeEventListener('stockflow:link-error', onEvent); };
+  }, [station, phase]);
 
   useEffect(() => {
     if (phase !== 'ready') return undefined;
