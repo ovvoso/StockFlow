@@ -6,9 +6,17 @@ import { LockIcon } from '../components/Sidebar';
 import { formatTicket } from '../../shared/ticket';
 import { useDataRefresh } from '../context/DataRefreshContext';
 import { useStation } from '../context/StationContext';
+import { OpeningDialog, ClosingDialog, MovementDialog } from '../components/cash/CashDialogs';
 
 export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel = 'Quitter la caisse (F10)' }) {
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
+  // Session de caisse (ouverture, clôture) et moyen de paiement.
+  const [cashSession, setCashSession] = useState(null);
+  const [lastFloat, setLastFloat] = useState(0);
+  const [cashDialog, setCashDialog] = useState(null); // 'open' | 'close' | 'movement'
+  const [paymentMethod, setPaymentMethod] = useState('cash');
+  const [paymentRef, setPaymentRef] = useState('');
+  const [payAfterOpen, setPayAfterOpen] = useState(false);
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [clients, setClients] = useState([]);
@@ -134,6 +142,8 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
       setCart([]);
       setClientId('');
       setAmountReceived(0);
+      setPaymentMethod('cash');
+      setPaymentRef('');
     }
   }
 
@@ -168,9 +178,24 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
     : 0;
   const subtotalHT = subtotal - tvaAmount;
 
+  // ── Session de caisse ───────────────────────────────────────
+  const loadCash = useCallback(async () => {
+    if (!user?.id) return;
+    const s = await window.api.cash.status(user.id);
+    setCashSession(s.session);
+    setLastFloat(s.lastFloat);
+  }, [user?.id]);
+  useEffect(() => { loadCash(); }, [loadCash]);
+  // Caisse ouverte pendant un encaissement : la vente se poursuit sans nouveau clic.
+  useEffect(() => {
+    if (cashSession && payAfterOpen) { setPayAfterOpen(false); handlePayment(); }
+  }, [cashSession, payAfterOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // ── Payment ─────────────────────────────────────────────────
   async function handlePayment() {
     if (cart.length === 0 || processing) return;
+    // Pas de vente sans ouverture : fond de caisse demandé à la première vente du service.
+    if (!cashSession) { setPayAfterOpen(true); setCashDialog('open'); return; }
     setProcessing(true);
 
     const r = await window.api.sales.create({
@@ -178,7 +203,11 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
       items: cart.map(c => ({ product_id: c.product_id, quantity: c.quantity })),
       created_by: user?.id,
       store_id: storeId || null,
+      payment_method: paymentMethod,
+      payment_ref: paymentRef,
+      require_session: true,
     });
+    if (r.code === 'SESSION_REQUIRED') { setProcessing(false); setCashSession(null); setPayAfterOpen(true); setCashDialog('open'); return; }
 
     if (r.success) {
       setLastSaleId(r.id);
@@ -280,6 +309,17 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
             placeholder="Scanner un code-barres (F2)…"
             onKeyDown={handleBarcodeScan}
           />
+        </div>
+        <div className="pos-cash">
+          <span className={`pos-cash__state ${cashSession ? 'pos-cash__state--open' : ''}`}>
+            {cashSession ? 'Caisse ouverte' : 'Caisse fermée'}
+          </span>
+          {isAdmin && (
+            <button type="button" className="pos-btn pos-btn--sm pos-btn--ghost" onClick={() => setCashDialog('movement')} title="Entrée / sortie d'espèces">± Espèces</button>
+          )}
+          {cashSession && (
+            <button type="button" className="pos-btn pos-btn--sm pos-btn--ghost" onClick={() => setCashDialog('close')}>Clôturer</button>
+          )}
         </div>
         <div className="pos-header__right">
           <span className="pos-header__user">{user?.username}</span>
@@ -415,7 +455,25 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
               <span className="pos-cart__total-value">{money(subtotal)}</span>
             </div>
 
-            {/* ── Rendu de monnaie ── */}
+            {/* ── Moyen de paiement ── */}
+            <div className="pos-method" role="radiogroup" aria-label="Moyen de paiement">
+              {[['cash', 'Espèces'], ['mobile', 'Mobile Money'], ['card', 'Carte']].map(([m, label]) => (
+                <button
+                  key={m} type="button" role="radio" aria-checked={paymentMethod === m}
+                  className={`pos-method__btn ${paymentMethod === m ? 'pos-method__btn--active' : ''}`}
+                  onClick={() => setPaymentMethod(m)} tabIndex={-1}
+                >{label}</button>
+              ))}
+            </div>
+            {paymentMethod === 'mobile' && (
+              <input
+                className="pos-method__ref" value={paymentRef} maxLength={40}
+                onChange={(e) => setPaymentRef(e.target.value)} placeholder="Référence de la transaction (facultatif)"
+              />
+            )}
+
+            {/* ── Rendu de monnaie (espèces) ── */}
+            {paymentMethod === 'cash' && (
             <div className="pos-payment">
               <div className="pos-payment__header">
                 <span className="pos-payment__label">Montant reçu</span>
@@ -456,6 +514,7 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
                 </div>
               )}
             </div>
+            )}
 
             <button
               className="pos-pay-btn"
@@ -467,6 +526,23 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
           </div>
         </div>
       </div>
+      {cashDialog === 'open' && (
+        <OpeningDialog
+          userId={user?.id} lastFloat={lastFloat}
+          onOpened={(session) => { setCashSession(session); setCashDialog(null); showToast('Caisse ouverte', 'success'); }}
+          onClose={() => { setCashDialog(null); setPayAfterOpen(false); }}
+        />
+      )}
+      {cashDialog === 'close' && (
+        <ClosingDialog userId={user?.id} onClosed={() => { setCashDialog(null); loadCash(); }} onClose={() => setCashDialog(null)} />
+      )}
+      {cashDialog === 'movement' && (
+        <MovementDialog
+          userId={user?.id} cashierId={user?.id}
+          onDone={(type, amount) => { setCashDialog(null); showToast(`${type === 'out' ? 'Sortie' : 'Entrée'} de ${money(amount)} enregistrée`, 'success'); }}
+          onClose={() => setCashDialog(null)}
+        />
+      )}
     </div>
   );
 }

@@ -12,6 +12,14 @@ contextBridge.exposeInMainWorld('api', {
     importFile:      () => ipcRenderer.invoke('license:importFile'),
     resetForTesting: () => ipcRenderer.invoke('license:resetForTesting'),
   },
+  cash: {
+    status:       (userId) => ipcRenderer.invoke('cash:status', userId),
+    open:         (d) => ipcRenderer.invoke('cash:open', d),
+    movement:     (d) => ipcRenderer.invoke('cash:movement', d),
+    close:        (d) => ipcRenderer.invoke('cash:close', d),
+    listSessions: (f) => ipcRenderer.invoke('cash:listSessions', f),
+    printZ:       (z, ctx) => ipcRenderer.invoke('receipt:printZ', z, ctx),
+  },
   station: {
     get:            () => ipcRenderer.invoke('station:get'),
     getLocal:       (k) => ipcRenderer.invoke('station:getLocal', k),

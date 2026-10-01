@@ -83,6 +83,8 @@ function startLinkedRegister(ipcMain, { station, app, receipt }) {
     if (!data) return { success: false, error: 'Vente introuvable' };
     return receipt.printReceipt(data.sale, data.items, data.ctx);
   });
+  // Ticket Z : imprimé sur l'imprimante de la caisse.
+  ipcMain.handle('receipt:printZ', (_e, z, ctx) => receipt.printZ(z, ctx));
   ipcMain.handle('receipt:pdf', async (_e, saleId) => {
     const data = await remote('receipt:data', [saleId]);
     if (!data) return { success: false, error: 'Vente introuvable' };

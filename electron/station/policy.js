@@ -24,6 +24,10 @@ const REGISTER_CHANNELS = new Set([
   'sales:create',
   'receipt:data',
   'station:dataVersion',
+  'cash:status',
+  'cash:open',
+  'cash:movement',
+  'cash:close',
 ]);
 
 // Réglages lisibles par une caisse. Jamais : jetons Google Drive, réglages de licence…
