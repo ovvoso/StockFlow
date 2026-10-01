@@ -13,5 +13,6 @@ Logiciel desktop (Electron + React) de gestion de stock et de caisse, édité pa
 - Moteur Electron dans `electron/`, interface React dans `src/`, code partagé entre les deux dans `shared/` (embarqué dans l'exe via `build.files` de `package.json`).
 - Chaque canal IPC passe par le garde de licence (`electron/license/ipcGuard.js`) : une fonctionnalité réservée se contrôle côté moteur, l'interface ne fait qu'afficher.
 - Montants : `money()` (`src/utils/money.js`) dans l'interface, `formatMoney()` (`shared/currency.js`) dans le moteur ; jamais de devise écrite en dur.
+- Identifiants Google Drive : `electron/config/gdriveCredentials.js`, exclu de Git (modèle : `gdriveCredentials.example.js`). Aucun secret dans le code versionné : GitHub bloque le push.
 - Instance isolée pour tester l'installation sans toucher aux données habituelles : variable d'environnement `STOCKFLOW_USER_DATA` (mode dev uniquement).
 - Projet frère de référence (même modèle de licence, CGU, icônes) : FacturePro, `C:\dev\Projet-FacturePro`.

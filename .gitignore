@@ -4,3 +4,6 @@ release/
 *.db
 .DS_Store
 Thumbs.db
+
+# Identifiants Google Drive (ne jamais publier)
+electron/config/gdriveCredentials.js
