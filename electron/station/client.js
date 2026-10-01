@@ -78,6 +78,9 @@ function request({ host, port, path, method = 'POST', body, headers = {}, ca, pi
       // Avant appairage : on lit le certificat présenté (pin = false). Après : seul le
       // certificat épinglé est accepté (ca) ; le nom d'hôte est une adresse IP locale.
       ...(pin ? { ca, checkServerIdentity: () => undefined } : { rejectUnauthorized: false }),
+      // Connexion neuve à chaque échange : après une coupure réseau, aucune connexion
+      // « morte » gardée en réserve ne peut être réutilisée.
+      agent: false,
       timeout: timeoutMs,
     }, (res) => {
       // Lu tout de suite : la connexion est libérée à la fin de la réponse.

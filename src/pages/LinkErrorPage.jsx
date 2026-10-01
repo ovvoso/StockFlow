@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import AutoUpdate from '../components/AutoUpdate';
 import AuthScreen from '../components/license/AuthScreen';
 
@@ -32,6 +32,14 @@ export default function LinkErrorPage({ code, principalName, onRetry }) {
 
   async function retry() { setBusy(true); await onRetry(); setBusy(false); }
 
+  // Injoignable ou installation du Poste principal à terminer : nouvel essai toutes les
+  // 5 s, la caisse repart seule dès que le Poste principal est de retour.
+  useEffect(() => {
+    if (code !== 'PRINCIPAL_UNREACHABLE' && code !== 'PRINCIPAL_NOT_READY') return undefined;
+    const id = setInterval(onRetry, 5000);
+    return () => clearInterval(id);
+  }, [code, onRetry]);
+
   async function relink() {
     await window.api.station.forgetPairing();
     window.api.station.relaunch();
@@ -39,10 +47,12 @@ export default function LinkErrorPage({ code, principalName, onRetry }) {
 
   // Version différente : la caisse se met à jour seule depuis le Poste principal.
   if (code === 'VERSION_MISMATCH') return <AutoUpdate />;
+  const auto = code === 'PRINCIPAL_UNREACHABLE' || code === 'PRINCIPAL_NOT_READY';
 
   return (
     <AuthScreen wide title={m.title} subtitle={principalName ? `Poste principal : ${principalName}` : undefined}>
       <p className="lic-help">{m.text}</p>
+      {auto && <p className="lp-hint">Reconnexion automatique dès son retour…</p>}
       <button type="button" className="lp-submit" onClick={retry} disabled={busy}>
         {busy ? <span className="lp-submit__spinner" /> : <span>Réessayer</span>}
       </button>

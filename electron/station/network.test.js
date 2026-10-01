@@ -102,6 +102,9 @@ test('connexion du caissier, et blocage après des essais répétés', async () 
   for (let i = 0; i < 5; i++) await client.rpc(pairing, VERSION, 'auth:login', ['gerant', 'faux']);
   const r = await client.rpc(pairing, VERSION, 'auth:login', ['gerant', 'secret123']);
   assert.match(r.error, /Trop d'essais/);
+  // Les autres caissiers de la même caisse ne sont pas bloqués.
+  db.createUser('moussa', 'caisse456', 'user');
+  assert.equal((await client.rpc(pairing, VERSION, 'auth:login', ['moussa', 'caisse456'])).success, true);
 });
 
 test('certificat épinglé : un autre poste présentant un autre certificat est refusé', async () => {
@@ -200,4 +203,15 @@ test('mise à jour : refusée à une caisse révoquée', async () => {
   db.revokeLinkedRegister('C2');
   assert.equal(await client.updateInfo(pairing), null);
   db.reactivateLinkedRegister('C2');
+});
+
+test('coupure puis retour du Poste principal : la caisse se reconnecte', async () => {
+  assert.ok(Array.isArray(await client.rpc(pairing, VERSION, 'products:getAll', [])));
+  server.stop();
+  await assert.rejects(client.rpc(pairing, VERSION, 'auth:login', ['gerant', 'secret123']), /PRINCIPAL_UNREACHABLE/);
+  await assert.rejects(client.rpc(pairing, VERSION, 'auth:login', ['gerant', 'secret123']), /PRINCIPAL_UNREACHABLE/);
+  await server.start();
+  db.createUser('awa', 'caisse123', 'user');
+  const r = await client.rpc(pairing, VERSION, 'auth:login', ['awa', 'caisse123']);
+  assert.equal(r.success, true, JSON.stringify(r));
 });

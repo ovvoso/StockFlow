@@ -28,11 +28,16 @@ export default function LoginPage() {
       const r = await login(username.trim(), password);
       if (!r.success) { setError(r.error || 'Identifiants incorrects'); setLoading(false); }
     } catch (err) {
-      // Caisse reliée : le Poste principal ne répond pas (le chargement ne doit jamais tourner sans fin).
-      setError(String(err?.message).includes('PRINCIPAL_UNREACHABLE')
-        ? 'Poste principal injoignable. Vérifiez le réseau, puis réessayez.'
-        : 'Connexion impossible. Réessayez.');
+      // Caisse reliée : erreur de liaison avec le Poste principal (le chargement ne doit
+      // jamais tourner sans fin). Version, révocation, licence : écran dédié.
+      const msg = String(err?.message);
       setLoading(false);
+      if (msg.includes('PRINCIPAL_UNREACHABLE')) {
+        setError('Poste principal injoignable. Vérifiez le réseau, puis réessayez.');
+        return;
+      }
+      window.dispatchEvent(new CustomEvent('stockflow:link-error', { detail: msg }));
+      setError(`Connexion impossible (${msg.replace(/^.*Error: /, '')}).`);
     }
   }
 

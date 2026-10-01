@@ -145,14 +145,16 @@ function createPrincipalServer({ db, guardedIpc, certDir, appVersion, log = () =
     if (channel === 'register:get') return send(res, 200, { result: { code: reg.code, name: reg.name } });
 
     const isLogin = channel === 'auth:login' || channel === 'auth:verifyPassword';
+    // Par caisse ET par utilisateur : un caissier qui se trompe ne bloque pas ses collègues.
+    const limitKey = `${reg.code}:${String(args[0] || '').toLowerCase()}`;
     if (isLogin) {
-      const lim = limiter.check(reg.code);
+      const lim = limiter.check(limitKey);
       if (!lim.ok) return send(res, 200, { result: { success: false, error: `Trop d'essais. Réessayez dans ${lim.retryInSec} s.` } });
     }
 
     try {
       const result = await guardedIpc.invoke(channel, { stationRegister: { code: reg.code, name: reg.name } }, ...args);
-      if (isLogin) limiter.record(reg.code, result?.success === true);
+      if (isLogin) limiter.record(limitKey, result?.success === true);
       return send(res, 200, { result: result === undefined ? null : result });
     } catch (err) {
       return send(res, 200, { error: err.message });
