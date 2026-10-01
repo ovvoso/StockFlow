@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { useFeature } from '../context/LicenseContext';
+import { useFeature, useLicense } from '../context/LicenseContext';
 import { useDataRefresh } from '../context/DataRefreshContext';
 import Modal from '../components/Modal';
 import ConfirmModal from '../components/ConfirmModal';
@@ -72,6 +72,7 @@ function RegisterCard({ code, name, status, user, sales, revenue, lastSale, acti
 export default function RegistersPage({ showToast }) {
   const { isSuperAdmin, user } = useAuth();
   const included = useFeature('linkedRegisters');
+  const maxRegisters = useLicense().status?.license?.maxLinkedRegisters || 0;
   const { confirm, confirmProps } = useConfirm();
   const [data, setData] = useState(null);
   const [pairing, setPairing] = useState(null);
@@ -121,7 +122,8 @@ export default function RegistersPage({ showToast }) {
   }
 
   async function reactivate(reg) {
-    await window.api.station.reactivateRegister(reg.code);
+    const r = await window.api.station.reactivateRegister(reg.code);
+    if (!r.success) { showToast(r.error, 'error'); return; }
     showToast(`${reg.code} réactivée`, 'success');
     load();
   }
@@ -166,7 +168,20 @@ export default function RegistersPage({ showToast }) {
     <div className="page">
       <div className="page__header">
         <div><h1 className="page__title">Caisses</h1></div>
-        {isSuperAdmin && <button type="button" className="btn btn--primary" onClick={addRegister}>+ Ajouter une caisse</button>}
+        <div className="reg-actions">
+          <span className="reg-quota" title="Caisses reliées actives / maximum de la licence">{active.length}/{maxRegisters}</span>
+          {isSuperAdmin && (
+            <button
+              type="button"
+              className="btn btn--primary"
+              onClick={addRegister}
+              disabled={active.length >= maxRegisters}
+              title={active.length >= maxRegisters ? `Votre licence permet ${maxRegisters} caisse(s) reliée(s)` : undefined}
+            >
+              + Ajouter une caisse
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="reg-kpis">

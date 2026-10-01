@@ -35,7 +35,7 @@ Référence de ce que débloque chaque type de licence. Vocabulaire : voir [CONT
 | `multiStore` | Multi-boutiques | — | — | ✅ |
 | `linkedRegisters` | Caisses reliées à un Poste principal | — | — | ✅ |
 
-Le nombre maximal de Caisses reliées sera inscrit dans la licence Entreprise (à venir).
+Le nombre maximal de Caisses reliées est inscrit dans la licence Entreprise (champ signé, saisi dans License Manager). Une licence qui n'en porte pas en autorise 2.
 
 ## Utilisateurs
 

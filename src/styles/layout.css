@@ -293,3 +293,8 @@
 .reg-empty h2 { margin: 0; font-size: 20px; }
 .reg-empty p { margin: 0 0 8px; color: var(--text-2); max-width: 460px; }
 .pairing-code__manual summary { cursor: pointer; font-size: 13px; color: var(--text-3); }
+.reg-actions { display: flex; align-items: center; gap: 12px; }
+.reg-quota {
+  font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 700; color: var(--text-2);
+  padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+}

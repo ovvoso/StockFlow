@@ -29,8 +29,8 @@ let pairing;
 let guarded;
 let mutations = 0;
 
-function licensed(type) {
-  return { canAccess: true, license: { type, features: featuresFor(type) } };
+function licensed(type, maxLinkedRegisters = 5) {
+  return { canAccess: true, license: { type, features: featuresFor(type), maxLinkedRegisters } };
 }
 
 test.before(async () => {
@@ -150,4 +150,21 @@ test('temps réel : la vente d’une caisse est signalée, et le caissier est co
   assert.equal(reg.last_user, 'Awa');
   assert.equal(reg.online, 1);
   assert.ok(db.getRegistersOverview().feed.some((f) => f.register_code === 'C2'));
+});
+
+test('nombre de caisses de la licence : appairage refusé au-delà, sauf pour un PC déjà connu', async () => {
+  principal.status = licensed('entreprise', 1);
+  guarded.invalidate();
+  const { code } = server.startPairing();
+  await assert.rejects(
+    client.pair({ host: '127.0.0.1', port: PORT, code, name: 'Caisse en trop', machineId: 'SF-AUTRE', version: VERSION }),
+    /permet 1 caisse/,
+  );
+  // Le PC déjà relié (C2) peut toujours se ré-appairer.
+  const code2 = server.startPairing().code;
+  const again = await client.pair({ host: '127.0.0.1', port: PORT, code: code2, name: 'Caisse 2', machineId: 'SF-X', version: VERSION });
+  assert.equal(again.register.code, 'C2');
+  pairing = again;
+  principal.status = licensed('entreprise');
+  guarded.invalidate();
 });

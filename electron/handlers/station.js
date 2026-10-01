@@ -99,6 +99,10 @@ function registerPrincipal(guardedIpc, { db, log, station, app }) {
   guardedIpc.handle('station:listRegisters', () => db.listLinkedRegisters());
   guardedIpc.handle('station:overview', () => ({ role: station.getRole(), lastPaired: server?.lastPaired() || null, ...db.getRegistersOverview() }));
   guardedIpc.handle('station:reactivateRegister', (_e, code) => {
+    const max = guardedIpc.status().license?.maxLinkedRegisters || 0;
+    if (db.countActiveLinkedRegisters() >= max) {
+      return { success: false, error: `Votre licence permet ${max} caisse(s) reliée(s). Révoquez-en une avant d'en réactiver une autre.` };
+    }
     const r = db.reactivateLinkedRegister(code);
     if (r.success) log('update', 'settings', `Caisse reliée ${code} réactivée`);
     return r;

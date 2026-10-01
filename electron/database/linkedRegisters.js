@@ -39,6 +39,12 @@ function createLinkedRegister({ name, machineId, tokenHash }) {
   return queryOne('SELECT * FROM linked_registers WHERE id = ?', [lastId()]);
 }
 
+/** Caisses reliées actives (non révoquées), sans compter un PC qui se ré-appaire. */
+function countActiveLinkedRegisters({ exceptMachineId = null } = {}) {
+  return queryOne('SELECT COUNT(*) AS c FROM linked_registers WHERE revoked_at IS NULL AND (machine_id IS NOT ? OR ? IS NULL)',
+    [exceptMachineId, exceptMachineId])?.c || 0;
+}
+
 function findLinkedRegisterByTokenHash(tokenHash) {
   return queryOne('SELECT * FROM linked_registers WHERE token_hash = ?', [tokenHash]);
 }
@@ -81,6 +87,6 @@ function getRegistersOverview() {
 
 module.exports = {
   getRegistersOverview,
-  listLinkedRegisters, createLinkedRegister, findLinkedRegisterByTokenHash,
+  listLinkedRegisters, createLinkedRegister, findLinkedRegisterByTokenHash, countActiveLinkedRegisters,
   touchLinkedRegister, revokeLinkedRegister, reactivateLinkedRegister, renameLinkedRegister,
 };

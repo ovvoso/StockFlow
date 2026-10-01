@@ -85,6 +85,12 @@ function createPrincipalServer({ db, guardedIpc, certDir, appVersion, log = () =
     const check = P.checkCaissePairing(pairing, body, fingerprint);
     if (!check.ok) return send(res, 401, { error: check.error });
 
+    // Nombre de caisses reliées inscrit dans la licence (un PC déjà connu ne compte pas deux fois).
+    const max = guardedIpc.status().license?.maxLinkedRegisters || 0;
+    if (db.countActiveLinkedRegisters({ exceptMachineId: body.machineId || null }) >= max) {
+      return send(res, 403, { error: `La licence du Poste principal permet ${max} caisse(s) reliée(s). Révoquez-en une ou demandez une licence avec plus de caisses.` });
+    }
+
     const code = pairing.code;
     pairing = null; // un code ne sert qu'une fois
     const token = P.newToken();

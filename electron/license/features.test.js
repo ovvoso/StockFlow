@@ -60,3 +60,12 @@ test('chaque canal réservé du moteur désigne une fonctionnalité du tableau',
     assert.ok(FEATURES[r.feature], `${channel} → « ${r.feature} » inconnue de shared/features.js`);
   }
 });
+
+test('caisses reliées : le nombre de la licence, 2 par défaut, aucune hors Entreprise', () => {
+  const { maxLinkedRegistersFor, DEFAULT_MAX_LINKED_REGISTERS } = require('../../shared/features');
+  assert.equal(maxLinkedRegistersFor('entreprise', { max_registers: 5 }), 5);
+  assert.equal(maxLinkedRegistersFor('entreprise', {}), DEFAULT_MAX_LINKED_REGISTERS);
+  assert.equal(maxLinkedRegistersFor('trial_entreprise', { max_registers: 3 }), 3);
+  assert.equal(maxLinkedRegistersFor('pro', { max_registers: 5 }), 0);
+  assert.equal(maxLinkedRegistersFor('entreprise', { max_registers: 'beaucoup' }), DEFAULT_MAX_LINKED_REGISTERS);
+});
