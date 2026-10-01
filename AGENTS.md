@@ -1,0 +1,17 @@
+# StockFlow
+
+Logiciel desktop (Electron + React) de gestion de stock et de caisse, édité par OVOSO TECH. Interface et documentation en français.
+
+## Avant de modifier
+
+- **Ajout ou changement de fonctionnalité** : classe-la dans [docs/licences-fonctionnalites.md](docs/licences-fonctionnalites.md) (incluse partout, ou réservée à Pro / Entreprise). Une fonctionnalité réservée prend aussi sa clé dans `shared/features.js` ; `npm test` échoue si les deux divergent.
+- **Vocabulaire du domaine** (Licence, Essai, Boutique, Profil entreprise…) : [CONTEXT.md](CONTEXT.md). Emploie ces termes dans le code, l'interface et les messages.
+- **Décisions d'architecture** déjà prises et leurs raisons : [docs/adr/](docs/adr/).
+
+## Repères
+
+- Moteur Electron dans `electron/`, interface React dans `src/`, code partagé entre les deux dans `shared/` (embarqué dans l'exe via `build.files` de `package.json`).
+- Chaque canal IPC passe par le garde de licence (`electron/license/ipcGuard.js`) : une fonctionnalité réservée se contrôle côté moteur, l'interface ne fait qu'afficher.
+- Montants : `money()` (`src/utils/money.js`) dans l'interface, `formatMoney()` (`shared/currency.js`) dans le moteur ; jamais de devise écrite en dur.
+- Instance isolée pour tester l'installation sans toucher aux données habituelles : variable d'environnement `STOCKFLOW_USER_DATA` (mode dev uniquement).
+- Projet frère de référence (même modèle de licence, CGU, icônes) : FacturePro, `C:\dev\Projet-FacturePro`.

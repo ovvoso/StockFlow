@@ -5,6 +5,8 @@ import { useAuth } from '../context/AuthContext';
 import LicenseSection from '../components/license/LicenseSection';
 import CompanySection from '../components/company/CompanySection';
 import SecuritySection from '../components/SecuritySection';
+import { useFeature } from '../context/LicenseContext';
+import UpgradeModal, { TierBadge } from '../components/license/UpgradeModal';
 import { money, currencySymbol } from '../utils/money';
 
 export default function SettingsPage({ showToast, stores, reloadStores }) {
@@ -18,6 +20,12 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
   // ── Multi-boutiques ─────────────────────────────────────────
   const [storeForm, setStoreForm] = useState({ name: '', address: '', phone: '' });
   const [addingStore, setAddingStore] = useState(false);
+  const [editingStoreId, setEditingStoreId] = useState(null);
+
+  // ── Licence : fonctionnalités réservées ─────────────────────
+  const driveIncluded = useFeature('driveBackup');
+  const multiStoreIncluded = useFeature('multiStore');
+  const [upgradeFeature, setUpgradeFeature] = useState(null);
 
   // ── Google Drive ─────────────────────────────────────────────
   const [drive, setDrive]           = useState({ connected: false, email: null, lastUpload: null, lastUploadStatus: 'success', autoBackup: '0', autoBackupFreq: 'daily' });
@@ -225,6 +233,13 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
         </p>
       </div>
 
+      {!driveIncluded ? (
+        <div className="card locked-card">
+          <TierBadge featureKey="driveBackup" />
+          <p>La sauvegarde automatique de vos données sur Google Drive est incluse dans la licence Pro.</p>
+          <button type="button" className="btn btn--ghost" onClick={() => setUpgradeFeature('driveBackup')}>En savoir plus</button>
+        </div>
+      ) : (
       <div className="drive-card card">
 
         {/* ── Statut + actions principales ── */}
@@ -362,6 +377,7 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
 
         </>)}
       </div>
+      )}
 
       {/* ══════ SAUVEGARDE / RESTAURATION ══════ */}
       <div className="settings-section">
@@ -504,6 +520,11 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
                   <td className="num mono">{s.sales_count || 0}</td>
                   <td className="num mono td-bold">{money(s.total_revenue || 0)}</td>
                   <td className="td-actions">
+                    <button className="btn-sm btn-sm--edit" onClick={() => {
+                      setAddingStore(false);
+                      setEditingStoreId(s.id);
+                      setStoreForm({ name: s.name, address: s.address || '', phone: s.phone || '' });
+                    }}>Modifier</button>
                     {!s.is_default && (
                       <button className="btn-sm btn-sm--edit" onClick={async () => {
                         await window.api.stores.setDefault(s.id);
@@ -526,9 +547,31 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
           </table>
         </div>
 
-        {!addingStore ? (
+        {editingStoreId ? (
+          <div className="store-add-form">
+            <input placeholder="Nom de la boutique *" value={storeForm.name}
+              onChange={e => setStoreForm(p => ({ ...p, name: e.target.value }))} autoFocus />
+            <input placeholder="Adresse" value={storeForm.address}
+              onChange={e => setStoreForm(p => ({ ...p, address: e.target.value }))} />
+            <input placeholder="Téléphone" value={storeForm.phone}
+              onChange={e => setStoreForm(p => ({ ...p, phone: e.target.value }))} />
+            <button className="btn btn--primary" onClick={async () => {
+              if (!storeForm.name.trim()) { showToast('Le nom est requis', 'error'); return; }
+              const r = await window.api.stores.update(editingStoreId, storeForm);
+              if (r.success) {
+                showToast('Boutique mise à jour', 'success');
+                setStoreForm({ name: '', address: '', phone: '' });
+                setEditingStoreId(null);
+                reloadStores && reloadStores();
+              } else showToast(r.error || 'Mise à jour impossible', 'error');
+            }}>Enregistrer</button>
+            <button className="btn btn--ghost" onClick={() => { setEditingStoreId(null); setStoreForm({ name: '', address: '', phone: '' }); }}>Annuler</button>
+          </div>
+        ) : !addingStore ? (
           <div style={{ padding: '12px 20px' }}>
-            <button className="btn btn--ghost" onClick={() => setAddingStore(true)}>+ Ajouter une boutique</button>
+            <button className="btn btn--ghost" onClick={() => (multiStoreIncluded ? setAddingStore(true) : setUpgradeFeature('multiStore'))}>
+              + Ajouter une boutique {!multiStoreIncluded && <TierBadge featureKey="multiStore" />}
+            </button>
           </div>
         ) : (
           <div className="store-add-form">
@@ -630,6 +673,7 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
         </div>
       )}
 
+      {upgradeFeature && <UpgradeModal featureKey={upgradeFeature} onClose={() => setUpgradeFeature(null)} />}
       <ConfirmModal {...confirmProps} />
     </div>
   );

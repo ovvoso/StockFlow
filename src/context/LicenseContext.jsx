@@ -17,3 +17,9 @@ export function useLicense() {
   if (!ctx) throw new Error('useLicense doit être dans LicenseProvider');
   return ctx;
 }
+
+/** La licence inclut-elle cette fonctionnalité réservée (shared/features.js) ? */
+export function useFeature(key) {
+  const { status } = useLicense();
+  return status?.license?.features?.[key] === true;
+}

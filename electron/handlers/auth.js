@@ -1,4 +1,4 @@
-module.exports = function register(ipcMain, db, log) {
+module.exports = function register(ipcMain, db, log, getLicenseStatus) {
   ipcMain.handle('setup:needsSetup', () => db.needsSetup());
   ipcMain.handle('setup:createSuperAdmin', (_e, u, p) => {
     const r = db.createSuperAdmin(u, p);
@@ -13,6 +13,11 @@ module.exports = function register(ipcMain, db, log) {
     return r;
   });
   ipcMain.handle('auth:createUser', (_e, u, p, r) => {
+    // Nombre de comptes limité selon la licence (docs/licences-fonctionnalites.md).
+    const max = getLicenseStatus().license?.maxUsers ?? Infinity;
+    if (db.getAllUsers().length >= max) {
+      return { success: false, error: `Votre licence permet ${max} comptes utilisateurs au maximum. Passez à un niveau supérieur pour en ajouter.` };
+    }
     const res = db.createUser(u, p, r);
     if (res.success) log('create', 'user', `Compte "${u}" créé (rôle: ${r})`);
     return res;

@@ -12,6 +12,7 @@ const { getMachineId } = require('./machine');
 const {
   LICENSE_TYPES, normalizeType, validateLicense, computeExpiry, checkClock,
 } = require('./rules');
+const { tierOf, featuresFor, maxUsersFor } = require('../../shared/features');
 
 const STATE_FILE = 'license-state.json';
 const LAST_SEEN_SETTING = 'license_last_seen';
@@ -53,6 +54,9 @@ function createLicenseService({ userDataDir, getSetting, setSetting, publicKey }
     return {
       id: license.license_id || null,
       type,
+      tier: tierOf(type),
+      features: featuresFor(type),
+      maxUsers: maxUsersFor(type),
       typeLabel: def.label,
       isTrial: def.trial,
       licensedTo: license.licensed_to,

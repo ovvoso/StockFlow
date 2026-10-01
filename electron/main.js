@@ -83,7 +83,7 @@ app.whenReady().then(async () => {
   const guardedIpc = createGuardedIpc(ipcMain, licenseService);
   require('./handlers/license')(guardedIpc, licenseService, () => guardedIpc.invalidate());
 
-  require('./handlers/auth')(guardedIpc, db, log);
+  require('./handlers/auth')(guardedIpc, db, log, () => guardedIpc.status());
   require('./handlers/products')(guardedIpc, db, log);
   require('./handlers/clients')(guardedIpc, db, log);
   require('./handlers/suppliers')(guardedIpc, db, log);
@@ -104,6 +104,7 @@ app.whenReady().then(async () => {
 
   // Auto-backup Drive au démarrage (délai 8s pour laisser l'app charger)
   setTimeout(() => {
+    if (!guardedIpc.hasFeature('driveBackup')) return;
     const driveManager = require('./driveManager');
     driveManager.checkAutoBackup(
       db.getDbPath(),

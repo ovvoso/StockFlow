@@ -109,6 +109,7 @@ function AppLayout() {
         stores={stores}
         currentStoreId={currentStoreId}
         onStoreChange={handleStoreChange}
+        onOpenLicense={openLicense}
       />
       <main className="main-content">
         <LicenseBanner onOpenLicense={openLicense} />

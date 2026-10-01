@@ -1,0 +1,58 @@
+# Fonctionnalités par licence — StockFlow
+
+Référence de ce que débloque chaque type de licence. Vocabulaire : voir [CONTEXT.md](../CONTEXT.md).
+
+**Tenir ce document à jour.** Toute fonctionnalité ajoutée ou modifiée est classée ici dans le même changement :
+- incluse partout → ligne dans « Incluses dans toutes les licences » ;
+- réservée → ligne dans « Réservées », **et** entrée dans `shared/features.js` avec la même clé.
+
+`shared/features.js` fait foi dans le code ; `npm test` échoue si ce tableau et le code divergent.
+
+## Incluses dans toutes les licences
+
+| Fonctionnalité |
+|---|
+| Mode Caisse : rendu de monnaie, ticket imprimé ou PDF |
+| Produits, catégories, codes-barres, étiquettes code-barres (PDF) |
+| Ventes, achats, retours et avoirs |
+| Clients, fournisseurs |
+| Dashboard, alertes de stock faible |
+| TVA |
+| Sauvegarde locale manuelle et automatique, restauration |
+| Rôles Super Admin / Admin / Utilisateur |
+| Verrou d'inactivité, verrouillage immédiat |
+| Profil entreprise, devise, logo sur les tickets et PDF |
+
+## Réservées
+
+| Clé | Fonctionnalité | Standard | Pro | Entreprise |
+|---|---|:-:|:-:|:-:|
+| `reports` | Rapports (jour, mois, année) | — | ✅ | ✅ |
+| `exports` | Exports CSV, Excel et PDF | — | ✅ | ✅ |
+| `promotions` | Promotions | — | ✅ | ✅ |
+| `activityLog` | Journal d'activité | — | ✅ | ✅ |
+| `driveBackup` | Sauvegarde Google Drive | — | ✅ | ✅ |
+| `multiStore` | Multi-boutiques | — | — | ✅ |
+
+À venir, prévu pour **Entreprise** : caisses reliées à un poste principal (multi-postes).
+
+## Utilisateurs
+
+| | Standard | Pro | Entreprise |
+|---|:-:|:-:|:-:|
+| Comptes utilisateurs maximum | 3 | 10 | illimité |
+
+Aucune limite sur les produits ni sur les ventes : bloquer une vente bloquerait le commerce du client.
+
+## Essais
+
+| Type de licence | Durée | Donne accès à |
+|---|---|---|
+| Essai simple (`trial_simple`) | 7 jours | Pro |
+| Essai Entreprise (`trial_entreprise`) | 3 jours | Entreprise |
+
+## Règles de comportement
+
+- **Fonctionnalité non incluse** : visible avec un badge du niveau requis pour le Super Admin et les Admins ; un clic explique qu'elle est disponible avec ce niveau et invite à contacter OVOSO TECH. Les Utilisateurs (caisse) ne la voient pas.
+- **Passage à une licence inférieure** : les données sont conservées mais inactives (promotions non appliquées en caisse, boutiques secondaires non sélectionnables, journal non consultable mais toujours enregistré). Tout revient au retour au niveau supérieur ; rien n'est supprimé.
+- **Contrôle côté moteur** : une fonctionnalité non incluse est refusée par le moteur lui-même, pas seulement masquée dans l'interface (voir `electron/license/ipcGuard.js`).
