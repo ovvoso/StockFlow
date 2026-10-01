@@ -91,7 +91,7 @@ function main() {
   console.log(`[version] ${pkg.version} → ${next} (${level}, ${commits.length} changement(s) depuis ${tag || 'le début'})`);
   if (args.has('--dry')) { process.stdout.write(changelogSection(next, commits)); return; }
 
-  if (git('status --porcelain')) {
+  if (git('status --porcelain --untracked-files=no')) {
     const msg = '[version] Des modifications ne sont pas commitées : publication ignorée. Commitez, puis relancez.';
     if (args.has('--auto')) { console.warn(msg); return; }
     console.error(msg);
