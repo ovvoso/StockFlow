@@ -1,5 +1,11 @@
 # Historique des versions — StockFlow
 
+## 3.0.1 — 2026-10-01
+
+### Corrections
+
+- Reconnexion d'une caisse reliée après une coupure
+
 ## 3.0.0 — 2026-10-01
 
 ### Changements importants
