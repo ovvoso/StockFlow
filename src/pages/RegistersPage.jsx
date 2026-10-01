@@ -81,7 +81,10 @@ export default function RegistersPage({ showToast }) {
   const [renaming, setRenaming] = useState(null);
 
   const [pkg, setPkg] = useState(null);
-  const load = useCallback(async () => setData(await window.api.station.overview()), []);
+  // Fil des ventes du jour : 30 par 30 (« Voir plus »).
+  const FEED_PAGE = 30;
+  const [feedLimit, setFeedLimit] = useState(FEED_PAGE);
+  const load = useCallback(async () => setData(await window.api.station.overview({ feedLimit })), [feedLimit]);
   useEffect(() => { if (isSuperAdmin) window.api.station.updatePackage().then(setPkg); }, [isSuperAdmin]);
 
   async function publishUpdate() {
@@ -224,9 +227,12 @@ export default function RegistersPage({ showToast }) {
         </div>
 
         <div className="card reg-feed">
-          <h3 className="card__title"><span className="reg-dot reg-dot--online reg-dot--pulse" /> Ventes en direct</h3>
-          {data.feed.length === 0 && <p className="muted">Aucune vente pour l'instant.</p>}
-          <ul>
+          <h3 className="card__title reg-feed__title">
+            <span><span className="reg-dot reg-dot--online reg-dot--pulse" /> Ventes en direct</span>
+            <small>Aujourd'hui · {data.feedTotal}</small>
+          </h3>
+          {data.feed.length === 0 && <p className="muted">Aucune vente aujourd'hui.</p>}
+          <ul className="reg-feed__list">
             {data.feed.map((s) => (
               <li key={s.id}>
                 <span className={`reg-badge ${knownCodes.has(s.register_code) ? '' : 'reg-badge--muted'}`}>{s.register_code}</span>
@@ -240,6 +246,13 @@ export default function RegistersPage({ showToast }) {
                 </span>
               </li>
             ))}
+            {data.feed.length < data.feedTotal && (
+              <li className="reg-feed__more">
+                <button type="button" className="btn btn--ghost" onClick={() => setFeedLimit((n) => n + FEED_PAGE)}>
+                  Voir plus ({data.feedTotal - data.feed.length})
+                </button>
+              </li>
+            )}
           </ul>
         </div>
         {isSuperAdmin && pkg && (

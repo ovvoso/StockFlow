@@ -71,18 +71,22 @@ function revokeLinkedRegister(code) {
 }
 
 /** Écran « Caisses » : ce poste, les caisses reliées et les dernières ventes de toutes les caisses. */
-function getRegistersOverview() {
+function getRegistersOverview({ feedLimit = 30 } = {}) {
   const { getRegister } = require('./register');
   const self = getRegister();
   const today = (code) => queryOne(`
     SELECT COUNT(*) AS sales_today, COALESCE(SUM(total), 0) AS revenue_today, MAX(date) AS last_sale_at
     FROM sales WHERE register_code = ? AND date(date) = date('now', 'localtime')`, [code]);
+  // Fil « ventes en direct » : la journée en cours seulement, par pages.
+  const limit = Math.min(Math.max(Number(feedLimit) || 30, 1), 500);
   const feed = queryAll(`
     SELECT s.id, s.date, s.total, s.register_code, s.ticket_seq, u.username AS seller,
       (SELECT COUNT(*) FROM sale_items i WHERE i.sale_id = s.id) AS items
     FROM sales s LEFT JOIN users u ON u.id = s.created_by
-    ORDER BY s.id DESC LIMIT 15`);
-  return { self: { ...self, ...today(self.code) }, registers: listLinkedRegisters(), feed };
+    WHERE date(s.date) = date('now', 'localtime')
+    ORDER BY s.id DESC LIMIT ?`, [limit]);
+  const feedTotal = queryOne("SELECT COUNT(*) AS c FROM sales WHERE date(date) = date('now', 'localtime')")?.c || 0;
+  return { self: { ...self, ...today(self.code) }, registers: listLinkedRegisters(), feed, feedTotal };
 }
 
 module.exports = {
