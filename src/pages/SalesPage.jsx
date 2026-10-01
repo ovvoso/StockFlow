@@ -7,6 +7,7 @@ import { useDateFilter } from '../hooks/useDateFilter';
 import { fCurrency, fDate } from '../utils/format';
 import { useConfirm } from '../hooks/useConfirm';
 import { money, currencySymbol } from '../utils/money';
+import { formatTicket } from '../../shared/ticket';
 
 const PAGE_SIZE = 20;
 
@@ -106,8 +107,8 @@ export default function SalesPage({ showToast, storeId }) {
     });
     if (r.success) {
       const msg = r.discountAmount > 0
-        ? `Vente créée — ${money(r.total)} (remise: ${money(r.discountAmount)})`
-        : `Vente créée — ${money(r.total)}`;
+        ? `Ticket ${formatTicket(r.register_code, r.ticket_seq)} — ${money(r.total)} (remise : ${money(r.discountAmount)})`
+        : `Ticket ${formatTicket(r.register_code, r.ticket_seq)} — ${money(r.total)}`;
       showToast(msg, 'success');
       setCart([]); setClientId(''); setDiscountType('none'); setDiscountValue(0);
       setModalOpen(false);
@@ -205,7 +206,7 @@ export default function SalesPage({ showToast, storeId }) {
         <div className="table-wrap">
           <table className="table">
             <thead>
-              <tr><th>#</th><th>Date</th><th>Client</th><th>Vendeur</th><th className="num">Remise</th><th className="num">Total ({currencySymbol()})</th><th></th></tr>
+              <tr><th>Ticket</th><th>Date</th><th>Client</th><th>Vendeur</th><th className="num">Remise</th><th className="num">Total ({currencySymbol()})</th><th></th></tr>
             </thead>
             <tbody>
               {loading ? (
@@ -214,7 +215,7 @@ export default function SalesPage({ showToast, storeId }) {
                 <tr><td colSpan="7" className="table__empty">Aucune vente pour cette période</td></tr>
               ) : paginated.map(s => (
                 <tr key={s.id}>
-                  <td className="mono muted">#{s.id}</td>
+                  <td className="mono muted">{formatTicket(s.register_code, s.ticket_seq)}</td>
                   <td className="mono">{fDate(s.date)}</td>
                   <td>{s.client_name || '—'}</td>
                   <td className="muted">{s.created_by_name || '—'}</td>
@@ -375,7 +376,7 @@ export default function SalesPage({ showToast, storeId }) {
       </Modal>
 
       {/* Modal détail */}
-      <Modal isOpen={!!detailModal} onClose={() => setDetailModal(null)} title={detailModal ? `Vente #${detailModal.id}` : ''}>
+      <Modal isOpen={!!detailModal} onClose={() => setDetailModal(null)} title={detailModal ? `Ticket ${formatTicket(detailModal.register_code, detailModal.ticket_seq)}` : ''}>
         {detailModal && (
           <div>
             <p className="detail-row"><strong>Date :</strong> {fDate(detailModal.date)}</p>

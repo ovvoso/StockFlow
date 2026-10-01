@@ -23,6 +23,7 @@ const notifications = require('./notifications');
 const { getDashboard } = require('./dashboard');
 const { getSetting, setSetting, seedDemoData } = require('./settings');
 const company = require('./company');
+const register = require('./register');
 
 function isReady() { return getDb() !== null; }
 function getDbPath() { return _dbPath; }
@@ -298,6 +299,13 @@ function migrate() {
     db.run('ALTER TABLE purchases ADD COLUMN store_id INTEGER DEFAULT NULL');
   if (!hasCol('returns', 'store_id'))
     db.run('ALTER TABLE returns ADD COLUMN store_id INTEGER DEFAULT NULL');
+  // Caisse : chaque vente porte le code de sa caisse et son numéro de ticket.
+  if (!hasCol('sales', 'register_code'))
+    db.run('ALTER TABLE sales ADD COLUMN register_code TEXT DEFAULT NULL');
+  if (!hasCol('sales', 'ticket_seq'))
+    db.run('ALTER TABLE sales ADD COLUMN ticket_seq INTEGER DEFAULT NULL');
+  register.migrateLegacySales();
+  db.run('CREATE UNIQUE INDEX IF NOT EXISTS idx_sales_ticket ON sales(register_code, ticket_seq)');
 
   const storeCount = queryOne('SELECT COUNT(*) as c FROM stores');
   if (storeCount && storeCount.c === 0) {
@@ -366,6 +374,7 @@ module.exports = withTransactions({
   ...promotions,
   ...stores,
   ...company,
+  ...register,
   ...activityLog,
   ...notifications,
   getDashboard,

@@ -7,6 +7,7 @@ import { useDateFilter } from '../hooks/useDateFilter';
 import { fCurrency, fDate } from '../utils/format';
 import { useConfirm } from '../hooks/useConfirm';
 import { money, currencySymbol } from '../utils/money';
+import { formatTicket } from '../../shared/ticket';
 
 const PAGE_SIZE = 20;
 
@@ -42,18 +43,18 @@ export default function ReturnsPage({ showToast, storeId }) {
 
   // ── Chercher une vente ────────────────────────────────────
   async function handleSearchSale() {
-    if (!saleIdInput.trim()) { showToast('Entrez un numéro de vente', 'error'); return; }
-    const id = Number(saleIdInput.replace('#', '').trim());
-    if (!id || isNaN(id)) { showToast('Numéro de vente invalide', 'error'); return; }
+    if (!saleIdInput.trim()) { showToast('Entrez le numéro du ticket', 'error'); return; }
 
     setLoadingSale(true);
     try {
-      const sale = await window.api.sales.getById(id);
+      // Numéro imprimé sur le ticket : « C1-000042 », ou « 42 » pour la caisse du poste.
+      const sale = await window.api.sales.findByTicket(saleIdInput);
       if (!sale) {
-        showToast(`Vente #${id} introuvable`, 'error');
+        showToast(`Ticket ${saleIdInput.trim()} introuvable`, 'error');
         setLoadingSale(false);
         return;
       }
+      const id = sale.id;
       const items = await window.api.sales.getItems(id);
       const prevReturns = await window.api.returns.getBySale(id);
 
@@ -180,7 +181,7 @@ export default function ReturnsPage({ showToast, storeId }) {
         <div className="table-wrap">
           <table className="table">
             <thead>
-              <tr><th>#</th><th>Date</th><th>Vente réf.</th><th>Client</th><th>Motif</th><th className="num">Avoir ({currencySymbol()})</th><th></th></tr>
+              <tr><th>#</th><th>Date</th><th>Ticket d'origine</th><th>Client</th><th>Motif</th><th className="num">Avoir ({currencySymbol()})</th><th></th></tr>
             </thead>
             <tbody>
               {loading ? (
@@ -191,7 +192,7 @@ export default function ReturnsPage({ showToast, storeId }) {
                 <tr key={r.id}>
                   <td className="mono muted">#{r.id}</td>
                   <td className="mono">{fDate(r.created_at)}</td>
-                  <td><span className="badge badge--neutral">Vente #{r.sale_id}</span></td>
+                  <td><span className="badge badge--neutral">{r.sale_ticket_seq ? formatTicket(r.sale_register_code, r.sale_ticket_seq) : `Vente #${r.sale_id}`}</span></td>
                   <td>{r.client_name || '—'}</td>
                   <td className="muted">{r.reason || '—'}</td>
                   <td className="num mono td-bold return-amount">{fCurrency(r.total)}</td>
@@ -215,9 +216,9 @@ export default function ReturnsPage({ showToast, storeId }) {
           {/* Étape 1: Chercher la vente */}
           <div className="return-search">
             <div className="form-group" style={{ flex: 1, marginBottom: 0 }}>
-              <label>Numéro de vente</label>
+              <label>Numéro du ticket</label>
               <input value={saleIdInput} onChange={e => setSaleIdInput(e.target.value)}
-                placeholder="Ex: 42 ou #42" autoFocus
+                placeholder="Ex : C1-000042 ou 42" autoFocus
                 onKeyDown={e => e.key === 'Enter' && handleSearchSale()} />
             </div>
             <button className="btn btn--primary" onClick={handleSearchSale}
@@ -230,7 +231,7 @@ export default function ReturnsPage({ showToast, storeId }) {
           {saleData && (
             <div className="return-sale-info">
               <div className="return-sale-info__header">
-                <span className="badge badge--primary">Vente #{saleData.id}</span>
+                <span className="badge badge--primary">Ticket {formatTicket(saleData.register_code, saleData.ticket_seq)}</span>
                 <span className="mono">{fDate(saleData.date)}</span>
                 <span>{saleData.client_name || 'Sans client'}</span>
                 <span className="mono td-bold">{money(saleData.total)}</span>
@@ -319,7 +320,7 @@ export default function ReturnsPage({ showToast, storeId }) {
         {detailModal && (
           <div>
             <p className="detail-row"><strong>Date :</strong> {fDate(detailModal.created_at)}</p>
-            <p className="detail-row"><strong>Vente d'origine :</strong> #{detailModal.sale_id}</p>
+            <p className="detail-row"><strong>Ticket d'origine :</strong> {detailModal.sale_ticket_seq ? formatTicket(detailModal.sale_register_code, detailModal.sale_ticket_seq) : `#${detailModal.sale_id}`}</p>
             <p className="detail-row"><strong>Client :</strong> {detailModal.client_name || 'Non renseigné'}</p>
             {detailModal.reason && <p className="detail-row"><strong>Motif :</strong> {detailModal.reason}</p>}
             <p className="detail-row"><strong>Enregistré par :</strong> {detailModal.created_by_name || '—'}</p>

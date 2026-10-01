@@ -6,6 +6,10 @@ contextBridge.exposeInMainWorld('api', {
     importFile:      () => ipcRenderer.invoke('license:importFile'),
     resetForTesting: () => ipcRenderer.invoke('license:resetForTesting'),
   },
+  register: {
+    get:  () => ipcRenderer.invoke('register:get'),
+    save: (d) => ipcRenderer.invoke('register:save', d),
+  },
   company: {
     get:             () => ipcRenderer.invoke('company:get'),
     needsProfile:    () => ipcRenderer.invoke('company:needsProfile'),
@@ -65,6 +69,7 @@ contextBridge.exposeInMainWorld('api', {
     getAll:       (filters) => ipcRenderer.invoke('sales:getAll', filters),
     getPaginated: (filters) => ipcRenderer.invoke('sales:getPaginated', filters),
     getById:      (id) => ipcRenderer.invoke('sales:getById', id),
+    findByTicket: (text) => ipcRenderer.invoke('sales:findByTicket', text),
     getItems:     (id) => ipcRenderer.invoke('sales:getItems', id),
     create:       (d) => ipcRenderer.invoke('sales:create', d),
     delete:       (id) => ipcRenderer.invoke('sales:delete', id),

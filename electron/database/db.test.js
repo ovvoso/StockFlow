@@ -119,3 +119,49 @@ test('restauration : la base est remplacée par la sauvegarde et rouverte', asyn
   assert.equal(db.getSetting('company_name'), 'Avant');
   db.closeDb();
 });
+
+test('Caisse : tickets numérotés par caisse, jamais réutilisés, retrouvables', async () => {
+  freshDir();
+  const db = freshDb();
+  await db.initialize();
+  db.createProduct({ name: 'Sucre 1kg', price: 800, quantity: 100 });
+  const p = db.getAllProducts().find((x) => x.name === 'Sucre 1kg');
+  const sell = () => db.createSale({ items: [{ product_id: p.id, quantity: 1 }] });
+
+  const a = sell(); const b = sell();
+  assert.deepEqual([a.register_code, a.ticket_seq, b.ticket_seq], ['C1', 1, 2]);
+
+  // Annuler la dernière vente ne libère pas son numéro.
+  db.deleteSale(b.id);
+  assert.equal(sell().ticket_seq, 3);
+
+  // Changement de caisse : nouvelle numérotation.
+  assert.equal(db.saveRegister({ code: 'c2', name: 'Caisse 2' }).register.code, 'C2');
+  assert.deepEqual([sell().register_code, db.getRegister().name], ['C2', 'Caisse 2']);
+  assert.equal(db.saveRegister({ code: 'trop-long', name: 'x' }).success, false);
+
+  // Recherche par numéro imprimé.
+  assert.equal(db.findSaleIdByTicket('C1-000001'), a.id);
+  assert.equal(db.findSaleIdByTicket('c1-1'), a.id);
+  assert.equal(db.findSaleIdByTicket('C9-000001'), null);
+  db.closeDb();
+});
+
+test('Caisse : les ventes antérieures gardent leur numéro, rattachées à C1', async () => {
+  const dir = freshDir();
+  const initSqlJs = require('sql.js');
+  const SQL = await initSqlJs();
+  const old = new SQL.Database();
+  old.run('CREATE TABLE sales (id INTEGER PRIMARY KEY AUTOINCREMENT, client_id INTEGER, total REAL, date TEXT DEFAULT (datetime(\'now\')))');
+  old.run('INSERT INTO sales (id, total) VALUES (41, 100), (42, 200)');
+  fs.writeFileSync(path.join(dir, 'stockflow.db'), Buffer.from(old.export()));
+
+  const db = freshDb();
+  await db.initialize();
+  assert.equal(db.findSaleIdByTicket('C1-000042'), 42, 'le « 000042 » imprimé correspond toujours');
+  assert.equal(db.findSaleIdByTicket('000042'), 42, 'saisie sans le code de caisse');
+  db.createProduct({ name: 'Thé', price: 500, quantity: 5 });
+  const p = db.getAllProducts().find((x) => x.name === 'Thé');
+  assert.equal(db.createSale({ items: [{ product_id: p.id, quantity: 1 }] }).ticket_seq, 43, 'la numérotation reprend après');
+  db.closeDb();
+});

@@ -74,6 +74,14 @@ _Avoid_: infos boutique, paramètres société, magasin
 Point de vente de l'entreprise, avec son propre nom, adresse et téléphone ; une entreprise peut en avoir plusieurs, la première étant la Boutique principale.
 _Avoid_: magasin, succursale, point de vente, store
 
+**Caisse**:
+Poste qui encaisse les ventes, identifié par un code court (C1, C2…) et un nom ; chaque installation de StockFlow est une caisse.
+_Avoid_: terminal, point d'encaissement, POS
+
+**Numéro de ticket**:
+Code de la caisse suivi d'un compteur propre à cette caisse (C1-000042) ; jamais réutilisé, même pour une vente annulée.
+_Avoid_: numéro de reçu, numéro de vente, ID de vente
+
 **Devise**:
 Monnaie dans laquelle tous les montants de l'entreprise sont exprimés ; choisie à l'installation, elle ne change plus dès la première vente.
 _Avoid_: monnaie, currency
