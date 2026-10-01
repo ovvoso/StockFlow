@@ -116,8 +116,10 @@ function createPrincipalServer({ db, guardedIpc, certDir, appVersion, log = () =
   // Mise à jour : accessible à une caisse de version différente (c'est tout l'objet).
   function handleUpdate(req, res, download) {
     if (!authenticate(req)) return send(res, 401, { error: 'Caisse non reconnue ou révoquée.', code: 'REGISTER_REVOKED' });
+    // Seul l'installateur de la version du Poste principal est proposé : un ancien
+    // dépôt (version précédente) est ignoré, la caisse attend le bon.
     const info = updates?.info();
-    if (!info) return send(res, 404, { error: 'Aucune mise à jour déposée sur le Poste principal.' });
+    if (!info || info.version !== appVersion) return send(res, 404, { error: 'Aucune mise à jour déposée pour cette version du Poste principal.' });
     if (!download) return send(res, 200, { result: info });
     res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': info.size });
     return fs.createReadStream(updates.filePath()).pipe(res);

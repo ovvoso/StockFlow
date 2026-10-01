@@ -215,3 +215,12 @@ test('coupure puis retour du Poste principal : la caisse se reconnecte', async (
   const r = await client.rpc(pairing, VERSION, 'auth:login', ['awa', 'caisse123']);
   assert.equal(r.success, true, JSON.stringify(r));
 });
+
+test('mise à jour : un installateur d’une autre version que le Poste principal n’est jamais proposé', async () => {
+  // Dépôt de la version courante, puis le Poste principal change de version.
+  const other = createPrincipalServer({ db, guardedIpc: guarded, certDir: path.join(userData, 'station'), appVersion: '9.9.10', port: PORT + 10, discoveryPort: PORT + 11, updates });
+  await other.start();
+  const moved = { ...pairing, principal: { ...pairing.principal, port: PORT + 10 } };
+  assert.equal(await client.updateInfo(moved), null, 'ancien dépôt (9.9.9) ignoré par le Poste principal 9.9.10');
+  other.stop();
+});

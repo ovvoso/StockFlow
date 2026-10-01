@@ -25,8 +25,14 @@ export default function AutoUpdate() {
     async function check() {
       const { currentVersion, update } = await window.api.station.updateInfo();
       if (started.current) return;
-      if (!update) { setState({ phase: 'waiting', currentVersion }); timer = setTimeout(check, RETRY_MS); return; }
-      if (!newer(update.version, currentVersion)) { setState({ phase: 'older', currentVersion, version: update.version }); return; }
+      // Toujours réessayer tant que la mise à jour n'a pas démarré : l'installateur
+      // peut être déposé (ou le Poste principal mis à jour) à tout moment.
+      if (!update || update.version === currentVersion) {
+        setState({ phase: 'waiting', currentVersion }); timer = setTimeout(check, RETRY_MS); return;
+      }
+      if (!newer(update.version, currentVersion)) {
+        setState({ phase: 'older', currentVersion, version: update.version }); timer = setTimeout(check, RETRY_MS); return;
+      }
       started.current = true;
       countdown(update.version, currentVersion, START_DELAY_S);
     }
