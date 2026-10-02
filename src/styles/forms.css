@@ -178,7 +178,7 @@
 .backup-action-btn:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-bg); }
 .backup-action-btn:disabled { opacity: .5; cursor: not-allowed; }
 .backup-action-btn--restore:hover:not(:disabled) { border-color: var(--info); background: var(--info-bg); }
-.backup-action-btn__icon { font-size: 24px; flex-shrink: 0; line-height: 1; }
+.backup-action-btn__icon { flex-shrink: 0; display: flex; color: var(--accent); }
 .backup-action-btn__text { display: flex; flex-direction: column; gap: 2px; }
 .backup-action-btn__text strong { font-size: 15px; color: var(--text-1); }
 .backup-action-btn__text small { font-size: 13px; color: var(--text-3); }
@@ -218,7 +218,7 @@
 .discount-toggle { display: flex; gap: 2px; background: var(--bg-3); border-radius: 4px; padding: 2px; }
 .discount-toggle__btn { padding: 5px 14px; border: none; border-radius: 3px; background: transparent; color: var(--text-3); font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: all .15s; }
 .discount-toggle__btn:hover { color: var(--text-1); }
-.discount-toggle__btn--active { background: var(--accent); color: #0f1118; }
+.discount-toggle__btn--active { background: var(--accent); color: var(--on-accent); }
 .discount-section__input { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
 .discount-section__input input { width: 120px; padding: 8px 12px; background: var(--bg-1); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-1); font-family: inherit; font-size: 15px; outline: none; }
 .discount-section__input input:focus { border-color: var(--accent); }

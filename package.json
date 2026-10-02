@@ -20,6 +20,7 @@
     "bcryptjs": "^2.4.3",
     "better-sqlite3": "^12.11.1",
     "jsbarcode": "^3.11.6",
+    "lucide-react": "^1.49.0",
     "recharts": "^3.8.1",
     "selfsigned": "^2.4.1",
     "xlsx": "^0.18.5"

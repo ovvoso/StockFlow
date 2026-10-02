@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { CalendarDays, ChartColumn, Package, ShoppingCart, Target, Wallet } from 'lucide-react';
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
   LineChart, Line, CartesianGrid,
@@ -93,7 +94,7 @@ export default function ReportsPage({ showToast }) {
   // Temps réel : l'onglet ouvert se met à jour à chaque vente, y compris des caisses reliées.
   useDataRefresh(() => [loadDaily, loadMonthly, loadAnnual][tab]?.());
 
-  const accentColor = cssVar('--accent') || '#e8a838';
+  const accentColor = cssVar('--accent') || '#3b82f6';
   const borderColor = cssVar('--border') || '#2a3048';
   const text3Color  = cssVar('--text-3') || '#6a7394';
 
@@ -151,28 +152,28 @@ export default function ReportsPage({ showToast }) {
             <>
               <div className="rpt-kpi-grid">
                 <div className="rpt-kpi">
-                  <span className="rpt-kpi__icon">🛒</span>
+                  <span className="rpt-kpi__icon"><ShoppingCart size={20} aria-hidden="true" /></span>
                   <div>
                     <div className="rpt-kpi__label">Ventes</div>
                     <div className="rpt-kpi__value">{fNum(daily.summary.total_sales)}</div>
                   </div>
                 </div>
                 <div className="rpt-kpi rpt-kpi--accent">
-                  <span className="rpt-kpi__icon">💰</span>
+                  <span className="rpt-kpi__icon"><Wallet size={20} aria-hidden="true" /></span>
                   <div>
                     <div className="rpt-kpi__label">CA du jour</div>
                     <div className="rpt-kpi__value">{money(daily.summary.ca)}</div>
                   </div>
                 </div>
                 <div className="rpt-kpi rpt-kpi--success">
-                  <span className="rpt-kpi__icon">📦</span>
+                  <span className="rpt-kpi__icon"><Package size={20} aria-hidden="true" /></span>
                   <div>
                     <div className="rpt-kpi__label">Articles vendus</div>
                     <div className="rpt-kpi__value">{fNum(daily.summary.total_items)}</div>
                   </div>
                 </div>
                 <div className="rpt-kpi rpt-kpi--info">
-                  <span className="rpt-kpi__icon">🎯</span>
+                  <span className="rpt-kpi__icon"><Target size={20} aria-hidden="true" /></span>
                   <div>
                     <div className="rpt-kpi__label">Panier moyen</div>
                     <div className="rpt-kpi__value">
@@ -283,28 +284,28 @@ export default function ReportsPage({ showToast }) {
             <>
               <div className="rpt-kpi-grid">
                 <div className="rpt-kpi">
-                  <span className="rpt-kpi__icon">🛒</span>
+                  <span className="rpt-kpi__icon"><ShoppingCart size={20} aria-hidden="true" /></span>
                   <div>
                     <div className="rpt-kpi__label">Total ventes</div>
                     <div className="rpt-kpi__value">{fNum(monthly.summary.total_sales)}</div>
                   </div>
                 </div>
                 <div className="rpt-kpi rpt-kpi--accent">
-                  <span className="rpt-kpi__icon">💰</span>
+                  <span className="rpt-kpi__icon"><Wallet size={20} aria-hidden="true" /></span>
                   <div>
                     <div className="rpt-kpi__label">CA du mois</div>
                     <div className="rpt-kpi__value">{money(monthly.summary.ca)}</div>
                   </div>
                 </div>
                 <div className="rpt-kpi rpt-kpi--success">
-                  <span className="rpt-kpi__icon">📦</span>
+                  <span className="rpt-kpi__icon"><Package size={20} aria-hidden="true" /></span>
                   <div>
                     <div className="rpt-kpi__label">Articles vendus</div>
                     <div className="rpt-kpi__value">{fNum(monthly.summary.total_items)}</div>
                   </div>
                 </div>
                 <div className="rpt-kpi rpt-kpi--info">
-                  <span className="rpt-kpi__icon">🎯</span>
+                  <span className="rpt-kpi__icon"><Target size={20} aria-hidden="true" /></span>
                   <div>
                     <div className="rpt-kpi__label">Panier moyen</div>
                     <div className="rpt-kpi__value">
@@ -421,21 +422,21 @@ export default function ReportsPage({ showToast }) {
             <>
               <div className="rpt-kpi-grid">
                 <div className="rpt-kpi">
-                  <span className="rpt-kpi__icon">🛒</span>
+                  <span className="rpt-kpi__icon"><ShoppingCart size={20} aria-hidden="true" /></span>
                   <div>
                     <div className="rpt-kpi__label">Total ventes</div>
                     <div className="rpt-kpi__value">{fNum(annual.summary.total_sales)}</div>
                   </div>
                 </div>
                 <div className="rpt-kpi rpt-kpi--accent">
-                  <span className="rpt-kpi__icon">💰</span>
+                  <span className="rpt-kpi__icon"><Wallet size={20} aria-hidden="true" /></span>
                   <div>
                     <div className="rpt-kpi__label">CA annuel</div>
                     <div className="rpt-kpi__value">{money(annual.summary.ca)}</div>
                   </div>
                 </div>
                 <div className="rpt-kpi rpt-kpi--success">
-                  <span className="rpt-kpi__icon">📅</span>
+                  <span className="rpt-kpi__icon"><CalendarDays size={20} aria-hidden="true" /></span>
                   <div>
                     <div className="rpt-kpi__label">Meilleur mois</div>
                     <div className="rpt-kpi__value">
@@ -446,7 +447,7 @@ export default function ReportsPage({ showToast }) {
                   </div>
                 </div>
                 <div className="rpt-kpi rpt-kpi--info">
-                  <span className="rpt-kpi__icon">📊</span>
+                  <span className="rpt-kpi__icon"><ChartColumn size={20} aria-hidden="true" /></span>
                   <div>
                     <div className="rpt-kpi__label">Moy. mensuelle</div>
                     <div className="rpt-kpi__value">{money(annual.summary.monthly_avg)}</div>

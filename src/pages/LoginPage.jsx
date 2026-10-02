@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Moon, Sun } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import AppLogo from '../components/AppLogo';
@@ -63,7 +64,7 @@ export default function LoginPage() {
 
       {/* Bouton thème */}
       <button className="lp-theme-btn" onClick={toggleTheme} title="Thème">
-        {theme === 'dark' ? '☀' : '☾'}
+        {theme === 'dark' ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
       </button>
 
       {/* Carte centrale */}

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { FileText, Printer, ShoppingCart } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import AppLogo from '../components/AppLogo';
 import { money, currencySymbol } from '../utils/money';
@@ -298,10 +299,10 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
           )}
           <div className="pos-success__actions">
             <button className="pos-btn pos-btn--lg pos-btn--primary" onClick={handlePrintReceipt}>
-              🖨️ Imprimer le ticket
+              <Printer size={18} aria-hidden="true" /> Imprimer le ticket
             </button>
             <button className="pos-btn pos-btn--lg" onClick={handleReceiptPDF}>
-              📄 Reçu PDF
+              <FileText size={18} aria-hidden="true" /> Reçu PDF
             </button>
             <button className="pos-btn pos-btn--lg pos-btn--accent" onClick={handleNewSale}>
               Nouvelle vente →
@@ -425,7 +426,7 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
           <div className="pos-cart__items">
             {cart.length === 0 ? (
               <div className="pos-cart__empty">
-                <span className="pos-cart__empty-icon">🛒</span>
+                <span className="pos-cart__empty-icon"><ShoppingCart size={40} aria-hidden="true" /></span>
                 <p>Scannez ou cliquez un produit</p>
               </div>
             ) : (

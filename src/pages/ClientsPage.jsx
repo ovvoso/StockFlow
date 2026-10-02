@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { FileText } from 'lucide-react';
 import Modal from '../components/Modal';
 import ConfirmModal from '../components/ConfirmModal';
 import Pagination from '../components/Pagination';
@@ -83,7 +84,7 @@ export default function ClientsPage({ showToast }) {
         </div>
         <div className="page__actions">
           <button className="btn btn--ghost" onClick={handleExportPDF} disabled={exporting}>
-            {exporting ? 'Export…' : '📄 Exporter PDF'}
+            {exporting ? 'Export…' : <><FileText size={16} aria-hidden="true" /> Exporter PDF</>}
           </button>
           <button className="btn btn--primary" onClick={openCreate}>+ Ajouter</button>
         </div>

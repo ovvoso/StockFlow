@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { FileText } from 'lucide-react';
 import Modal from '../components/Modal';
 import ScanInput from '../components/ScanInput';
 import ConfirmModal from '../components/ConfirmModal';
@@ -140,7 +141,7 @@ export default function PurchasesPage({ showToast, storeId }) {
         </div>
         <div className="page__actions">
           <button className="btn btn--ghost" onClick={handleExportPDF} disabled={exporting}>
-            {exporting ? 'Export…' : '📄 PDF'}
+            {exporting ? 'Export…' : <><FileText size={16} aria-hidden="true" /> PDF</>}
           </button>
           <button className="btn btn--primary" onClick={() => setModalOpen(true)}>+ Nouvel achat</button>
         </div>

@@ -1,20 +1,21 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { Factory, KeyRound, List, Package, Receipt, Settings, Tag, Truck, UserCog, Users } from 'lucide-react';
 import ConfirmModal from '../components/ConfirmModal';
 import { useAuth } from '../context/AuthContext';
 import { useConfirm } from '../hooks/useConfirm';
 import { useDataRefresh } from '../context/DataRefreshContext';
 
 const CATEGORIES = [
-  { value: 'all',      label: 'Tout',          icon: '◈' },
-  { value: 'auth',     label: 'Connexion',     icon: '🔐' },
-  { value: 'product',  label: 'Produits',      icon: '⬢' },
-  { value: 'category', label: 'Catégories',    icon: '🏷' },
-  { value: 'sale',     label: 'Ventes',        icon: '◇' },
-  { value: 'purchase', label: 'Achats',        icon: '▽' },
-  { value: 'client',   label: 'Clients',       icon: '○' },
-  { value: 'supplier', label: 'Fournisseurs',  icon: '□' },
-  { value: 'user',     label: 'Utilisateurs',  icon: '◎' },
-  { value: 'settings', label: 'Paramètres',    icon: '⚙' },
+  { value: 'all',      label: 'Tout',          icon: List },
+  { value: 'auth',     label: 'Connexion',     icon: KeyRound },
+  { value: 'product',  label: 'Produits',      icon: Package },
+  { value: 'category', label: 'Catégories',    icon: Tag },
+  { value: 'sale',     label: 'Ventes',        icon: Receipt },
+  { value: 'purchase', label: 'Achats',        icon: Truck },
+  { value: 'client',   label: 'Clients',       icon: Users },
+  { value: 'supplier', label: 'Fournisseurs',  icon: Factory },
+  { value: 'user',     label: 'Utilisateurs',  icon: UserCog },
+  { value: 'settings', label: 'Paramètres',    icon: Settings },
   { value: 'system',   label: 'Système',       icon: '⊡' },
 ];
 
@@ -28,7 +29,8 @@ const ACTION_STYLES = {
 };
 
 function getCatIcon(cat) {
-  return CATEGORIES.find(c => c.value === cat)?.icon || '◈';
+  const Icon = CATEGORIES.find(c => c.value === cat)?.icon || List;
+  return <Icon size={16} aria-hidden="true" />;
 }
 
 export default function ActivityLogPage({ showToast }) {
@@ -130,7 +132,7 @@ export default function ActivityLogPage({ showToast }) {
             <button key={c.value}
               className={`cat-pill ${filterCat === c.value ? 'cat-pill--active' : ''}`}
               onClick={() => setFilterCat(c.value)}>
-              <span style={{ fontSize: 13 }}>{c.icon}</span>
+              <span style={{ display: 'inline-flex' }}><c.icon size={14} aria-hidden="true" /></span>
               {c.label}
             </button>
           ))}

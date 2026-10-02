@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { FileText, Printer } from 'lucide-react';
 import Modal from '../components/Modal';
 import ScanInput from '../components/ScanInput';
 import ConfirmModal from '../components/ConfirmModal';
@@ -179,7 +180,7 @@ export default function SalesPage({ showToast, storeId }) {
         </div>
         <div className="page__actions">
           <button className="btn btn--ghost" onClick={handleExportPDF} disabled={exporting}>
-            {exporting ? 'Export…' : '📄 Exporter PDF'}
+            {exporting ? 'Export…' : <><FileText size={16} aria-hidden="true" /> Exporter PDF</>}
           </button>
           <button className="btn btn--primary" onClick={() => setModalOpen(true)}>+ Nouvelle vente</button>
         </div>
@@ -228,7 +229,7 @@ export default function SalesPage({ showToast, storeId }) {
                   </td>
                   <td className="num mono td-bold">{fCurrency(s.total)}</td>
                   <td className="td-actions">
-                    <button className="btn-sm btn-sm--receipt" onClick={() => handlePrintReceipt(s.id)} disabled={printing}>🖨</button>
+                    <button className="btn-sm btn-sm--receipt" onClick={() => handlePrintReceipt(s.id)} disabled={printing} title="Imprimer le reçu" aria-label="Imprimer le reçu"><Printer size={15} aria-hidden="true" /></button>
                     <button className="btn-sm btn-sm--edit" onClick={() => viewDetail(s)}>Détails</button>
                     {isAdmin && <button className="btn-sm btn-sm--danger" onClick={() => handleDelete(s.id)}>Annuler</button>}
                   </td>
@@ -425,10 +426,10 @@ export default function SalesPage({ showToast, storeId }) {
             {/* Boutons ticket de caisse */}
             <div className="receipt-actions">
               <button className="btn btn--ghost" onClick={() => handlePrintReceipt(detailModal.id)} disabled={printing}>
-                🖨️ {printing ? 'Impression…' : 'Imprimer le reçu'}
+                <Printer size={16} aria-hidden="true" /> {printing ? 'Impression…' : 'Imprimer le reçu'}
               </button>
               <button className="btn btn--ghost" onClick={() => handleReceiptPDF(detailModal.id)} disabled={printing}>
-                📄 {printing ? 'Export…' : 'Reçu PDF'}
+                <FileText size={16} aria-hidden="true" /> {printing ? 'Export…' : 'Reçu PDF'}
               </button>
             </div>
           </div>
@@ -443,10 +444,10 @@ export default function SalesPage({ showToast, storeId }) {
           <p className="receipt-confirm__sub">Souhaitez-vous générer un ticket de caisse ?</p>
           <div className="receipt-confirm__actions">
             <button className="btn btn--primary" onClick={() => { handlePrintReceipt(receiptModal); setReceiptModal(null); }} disabled={printing}>
-              🖨️ Imprimer le ticket
+              <Printer size={16} aria-hidden="true" /> Imprimer le ticket
             </button>
             <button className="btn btn--ghost" onClick={() => { handleReceiptPDF(receiptModal); setReceiptModal(null); }} disabled={printing}>
-              📄 Enregistrer en PDF
+              <FileText size={16} aria-hidden="true" /> Enregistrer en PDF
             </button>
             <button className="btn btn--ghost" onClick={() => setReceiptModal(null)}>
               Passer

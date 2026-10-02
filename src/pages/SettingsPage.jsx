@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { CloudUpload, FolderOpen, RefreshCw, Save, Zap } from 'lucide-react';
 import ConfirmModal from '../components/ConfirmModal';
 import { useConfirm } from '../hooks/useConfirm';
 import { useAuth } from '../context/AuthContext';
@@ -322,10 +323,10 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
           {/* ── Boutons actions ── */}
           <div className="drive-section drive-btns">
             <button className="btn btn--primary" onClick={handleDriveUpload} disabled={driveLoading}>
-              {driveLoading ? '⏳ En cours…' : '☁ Sauvegarder maintenant'}
+              {driveLoading ? 'En cours…' : <><CloudUpload size={16} aria-hidden="true" /> Sauvegarder maintenant</>}
             </button>
             <button className="btn btn--ghost" onClick={handleDriveList} disabled={driveFilesLoading}>
-              {driveFilesLoading ? '⏳' : '↻ Actualiser'}
+              {driveFilesLoading ? '…' : <><RefreshCw size={15} aria-hidden="true" /> Actualiser</>}
             </button>
           </div>
 
@@ -412,21 +413,21 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
           <h3 className="card__title">Actions</h3>
           <div className="backup-actions">
             <button className="backup-action-btn" onClick={handleBackupManual} disabled={backingUp || restoring}>
-              <span className="backup-action-btn__icon">💾</span>
+              <span className="backup-action-btn__icon"><Save size={22} aria-hidden="true" /></span>
               <div className="backup-action-btn__text">
                 <strong>{backingUp ? 'En cours…' : 'Sauvegarder vers un fichier'}</strong>
                 <small>Choisir un emplacement (clé USB, dossier…)</small>
               </div>
             </button>
             <button className="backup-action-btn" onClick={handleAutoBackup} disabled={backingUp || restoring}>
-              <span className="backup-action-btn__icon">⚡</span>
+              <span className="backup-action-btn__icon"><Zap size={22} aria-hidden="true" /></span>
               <div className="backup-action-btn__text">
                 <strong>Sauvegarde rapide</strong>
                 <small>Sauvegarde automatique dans le dossier StockFlow</small>
               </div>
             </button>
             <button className="backup-action-btn backup-action-btn--restore" onClick={handleRestoreFile} disabled={backingUp || restoring}>
-              <span className="backup-action-btn__icon">📂</span>
+              <span className="backup-action-btn__icon"><FolderOpen size={22} aria-hidden="true" /></span>
               <div className="backup-action-btn__text">
                 <strong>{restoring ? 'Restauration…' : 'Restaurer depuis un fichier'}</strong>
                 <small>Sélectionner un fichier .db de sauvegarde</small>
