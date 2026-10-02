@@ -6,8 +6,10 @@ import {
 } from 'recharts';
 import { money, currencySymbol } from '../utils/money';
 import { useDataRefresh } from '../context/DataRefreshContext';
+import { useTheme } from '../context/ThemeContext';
 import ClosingsReport from './ClosingsReport';
 import { useFeature } from '../context/LicenseContext';
+import UpgradeModal, { TierBadge } from '../components/license/UpgradeModal';
 
 // Clôtures : Argent en caisse, licence Entreprise.
 const TABS = ['Journalier', 'Mensuel', 'Annuel', 'Clôtures'];
@@ -45,7 +47,7 @@ function CustomTooltip({ active, payload, label }) {
 export default function ReportsPage({ showToast }) {
   const [tab, setTab] = useState(0);
   const cashSessions = useFeature('cashSessions');
-  const tabs = cashSessions ? TABS : TABS.slice(0, 3);
+  const [upgrade, setUpgrade] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const today = new Date();
@@ -94,6 +96,7 @@ export default function ReportsPage({ showToast }) {
   // Temps réel : l'onglet ouvert se met à jour à chaque vente, y compris des caisses reliées.
   useDataRefresh(() => [loadDaily, loadMonthly, loadAnnual][tab]?.());
 
+  useTheme(); // couleurs des graphiques relues au changement de thème
   const accentColor = cssVar('--accent') || '#3b82f6';
   const borderColor = cssVar('--border') || '#2a3048';
   const text3Color  = cssVar('--text-3') || '#6a7394';
@@ -114,21 +117,24 @@ export default function ReportsPage({ showToast }) {
       <div className="page__header">
         <div>
           <h1 className="page__title">Rapports de ventes</h1>
-          <p className="page__sub">{cashSessions ? 'Ventes et clôtures de caisse' : 'Ventes'}</p>
+          <p className="page__sub">Ventes et clôtures de caisse</p>
         </div>
       </div>
 
       {/* ── Onglets ── */}
       <div className="rpt-tabs">
-        {tabs.map((t, i) => (
-          <button
-            key={i}
-            className={`rpt-tab ${tab === i ? 'rpt-tab--active' : ''}`}
-            onClick={() => setTab(i)}
-          >
-            {t}
-          </button>
-        ))}
+        {TABS.map((t, i) => {
+          const locked = i === 3 && !cashSessions;
+          return (
+            <button
+              key={i}
+              className={`rpt-tab ${tab === i ? 'rpt-tab--active' : ''} ${locked ? 'locked-action' : ''}`}
+              onClick={() => (locked ? setUpgrade(true) : setTab(i))}
+            >
+              {t}{locked && <TierBadge featureKey="cashSessions" />}
+            </button>
+          );
+        })}
       </div>
 
       {/* Barre de chargement */}
@@ -211,7 +217,7 @@ export default function ReportsPage({ showToast }) {
                         itemStyle={{ color: accentColor }}
                         cursor={{ fill: borderColor, opacity: .4 }}
                       />
-                      <Bar dataKey="revenue" fill={accentColor} radius={[5, 5, 0, 0]} maxBarSize={36} />
+                      <Bar isAnimationActive={false} dataKey="revenue" fill={accentColor} radius={[5, 5, 0, 0]} maxBarSize={36} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -345,6 +351,7 @@ export default function ReportsPage({ showToast }) {
                       itemStyle={{ color: accentColor }}
                     />
                     <Line
+                      isAnimationActive={false}
                       type="monotone"
                       dataKey="revenue"
                       stroke={accentColor}
@@ -484,7 +491,7 @@ export default function ReportsPage({ showToast }) {
                       itemStyle={{ color: accentColor }}
                       cursor={{ fill: borderColor, opacity: .4 }}
                     />
-                    <Bar dataKey="revenue" fill={accentColor} radius={[5, 5, 0, 0]} maxBarSize={44} />
+                    <Bar isAnimationActive={false} dataKey="revenue" fill={accentColor} radius={[5, 5, 0, 0]} maxBarSize={44} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -522,6 +529,7 @@ export default function ReportsPage({ showToast }) {
 
       {/* ═══ CLÔTURES ═══ */}
       {tab === 3 && cashSessions && <ClosingsReport />}
+      {upgrade && <UpgradeModal featureKey="cashSessions" onClose={() => setUpgrade(false)} />}
     </div>
   );
 }

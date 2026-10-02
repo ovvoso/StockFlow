@@ -62,6 +62,6 @@ Aucune limite sur les produits ni sur les ventes : bloquer une vente bloquerait 
 
 ## Règles de comportement
 
-- **Fonctionnalité non incluse** : masquée partout (menu, Paramètres, onglets), pour que chaque licence ne montre que ce qui sert. Le Super Admin retrouve la liste de ce que débloque chaque niveau dans Paramètres › Licence.
+- **Fonctionnalité non incluse** : visible pour le Super Admin et les Admins, avec une couronne (bleue : Pro, violette : Entreprise ; le nom du niveau au survol). Un clic explique la licence à prendre et invite à contacter OVOSO TECH. Les Utilisateurs (caisse) ne la voient pas. Paramètres › Licence liste ce que débloque chaque niveau.
 - **Passage à une licence inférieure** : les données sont conservées mais inactives (promotions non appliquées en caisse, boutiques secondaires non sélectionnables, journal non consultable mais toujours enregistré). Tout revient au retour au niveau supérieur ; rien n'est supprimé.
 - **Contrôle côté moteur** : une fonctionnalité non incluse est refusée par le moteur lui-même, pas seulement masquée dans l'interface (voir `electron/license/ipcGuard.js`).

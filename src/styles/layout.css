@@ -187,11 +187,14 @@
 .sidebar__link--locked { color: var(--text-3); }
 .sidebar__link--locked .tier-badge { margin-left: auto; }
 .tier-badge {
-  display: inline-block; padding: 2px 8px;
-  background: var(--super-bg); color: var(--super);
-  border-radius: 99px; font-size: 11px; font-weight: 700; letter-spacing: .3px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0;
+  font-size: 11px; font-weight: 700; letter-spacing: .3px; vertical-align: middle;
 }
-.tier-badge--lg { font-size: 13px; padding: 4px 12px; }
+.tier-badge--pro { background: var(--accent-bg); color: var(--accent); }
+.tier-badge--entreprise { background: var(--super-bg); color: var(--super); }
+.tier-badge--lg { width: auto; height: auto; font-size: 13px; padding: 4px 12px; border-radius: 99px; }
+.locked-action { display: inline-flex; align-items: center; gap: 8px; }
 .upgrade { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
 .upgrade__text { font-size: 14px; line-height: 1.6; color: var(--text-2); margin: 0; }
 .upgrade__actions { display: flex; gap: 10px; margin-top: 4px; }

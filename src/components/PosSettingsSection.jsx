@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import Switch from './Switch';
 import { useStation } from '../context/StationContext';
 import { useFeature } from '../context/LicenseContext';
+import UpgradeModal, { TierBadge } from './license/UpgradeModal';
 
 // Paramètres › Mode Caisse : choix qui changent la façon d'encaisser.
 const DEFAULTS = { pos_ask_client: '1', register_ask_client: '0', sell_beyond_stock: '1' };
@@ -9,6 +10,7 @@ const DEFAULTS = { pos_ask_client: '1', register_ask_client: '0', sell_beyond_st
 export default function PosSettingsSection({ showToast }) {
   const { role } = useStation();
   const cashSessions = useFeature('cashSessions');
+  const [upgrade, setUpgrade] = useState(false);
   const [values, setValues] = useState(null);
   const [threshold, setThreshold] = useState('');
   useEffect(() => { window.api.settings.get('cash_diff_threshold').then((v) => setThreshold(v || '1000')); }, []);
@@ -71,7 +73,17 @@ export default function PosSettingsSection({ showToast }) {
             />
           </label>
         )}
+        {!cashSessions && (
+          <button type="button" className="switch-row switch-row--locked" onClick={() => setUpgrade(true)}>
+            <span className="switch-row__text">
+              <span className="switch-row__label">Fond de caisse, espèces et clôture</span>
+              <span className="switch-row__hint">Ouverture, entrées / sorties d'espèces, clôture et ticket Z par caissier.</span>
+            </span>
+            <TierBadge featureKey="cashSessions" />
+          </button>
+        )}
       </div>
+      {upgrade && <UpgradeModal featureKey="cashSessions" onClose={() => setUpgrade(false)} />}
     </>
   );
 }
