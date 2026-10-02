@@ -1,5 +1,11 @@
 # Historique des versions — StockFlow
 
+## 3.2.1 — 2026-10-02
+
+### Corrections
+
+- Fonctionnalités non incluses visibles avec une couronne, graphiques stables
+
 ## 3.2.0 — 2026-10-02
 
 ### Nouveautés
