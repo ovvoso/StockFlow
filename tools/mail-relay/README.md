@@ -19,13 +19,17 @@ Depuis ce dossier, avec Node installé :
 
 ```bash
 npx wrangler login
+npx wrangler deploy
 npx wrangler secret put BREVO_API_KEY
 npx wrangler secret put SENDER_EMAIL
-npx wrangler deploy
 ```
 
 `deploy` affiche l'adresse du relais, par exemple
-`https://stockflow-mail-relay.ovoso.workers.dev`.
+`https://stockflow-mail-relay.ovoso.workers.dev`. Les deux `secret put` demandent la valeur
+à coller (elle n'est ni affichée ni enregistrée dans un fichier).
+
+Changer d'expéditeur plus tard (ex. adresse professionnelle) : la vérifier dans Brevo, puis
+`npx wrangler secret put SENDER_EMAIL`. Aucune mise à jour de StockFlow n'est nécessaire.
 
 ## 3. StockFlow
 

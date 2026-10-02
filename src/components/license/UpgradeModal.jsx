@@ -1,4 +1,5 @@
 import React from 'react';
+import { Crown } from 'lucide-react';
 import Modal from '../Modal';
 import { useLicense } from '../../context/LicenseContext';
 import { FEATURES, TIER_LABELS } from '../../../shared/features';
@@ -14,7 +15,9 @@ export default function UpgradeModal({ featureKey, onClose, onOpenLicense }) {
   return (
     <Modal title={feature.label} isOpen onClose={onClose} width={480}>
       <div className="upgrade">
-        <span className="tier-badge tier-badge--lg">{required}</span>
+        <span className={`tier-badge tier-badge--lg tier-badge--${feature.minTier}`}>
+          <Crown size={16} aria-hidden="true" /> {required}
+        </span>
         <p className="upgrade__text">
           Cette fonctionnalité est disponible avec la licence <strong>{required}</strong>.
           Votre licence actuelle : <strong>{status.license.typeLabel}</strong>.
@@ -36,8 +39,15 @@ export default function UpgradeModal({ featureKey, onClose, onOpenLicense }) {
   );
 }
 
-// Petit badge du niveau requis, affiché à côté d'une fonctionnalité non incluse.
+// Couronne à côté d'une fonctionnalité non incluse : bleue = Pro, violette = Entreprise.
+// Le nom complet du niveau apparaît au survol et dans la fenêtre ouverte au clic.
 export function TierBadge({ featureKey }) {
   const feature = FEATURES[featureKey];
-  return feature ? <span className="tier-badge">{TIER_LABELS[feature.minTier]}</span> : null;
+  if (!feature) return null;
+  const label = `Licence ${TIER_LABELS[feature.minTier]}`;
+  return (
+    <span className={`tier-badge tier-badge--${feature.minTier}`} title={label} aria-label={label} role="img">
+      <Crown size={14} aria-hidden="true" />
+    </span>
+  );
 }

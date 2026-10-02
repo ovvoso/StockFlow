@@ -7,6 +7,7 @@ import {
 import StatCard from '../components/StatCard';
 import { money, currencySymbol } from '../utils/money';
 import { useDataRefresh } from '../context/DataRefreshContext';
+import { useTheme } from '../context/ThemeContext';
 import { useFeature } from '../context/LicenseContext';
 
 // Palette de secours pour les catégories sans couleur définie
@@ -30,6 +31,7 @@ function fmtDayLong(day) {
 export default function DashboardPage({ showToast, storeId, stores }) {
   const [d, setD] = useState(null);
   const promotions = useFeature('promotions');
+  useTheme(); // couleurs des graphiques relues au changement de thème
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
@@ -135,7 +137,7 @@ export default function DashboardPage({ showToast, storeId, stores }) {
                   itemStyle={{ color: accentColor }}
                   cursor={{ fill: borderColor, opacity: .5 }}
                 />
-                <Bar dataKey="total" fill={accentColor} radius={[4, 4, 0, 0]} maxBarSize={28} />
+                <Bar isAnimationActive={false} dataKey="total" fill={accentColor} radius={[4, 4, 0, 0]} maxBarSize={28} />
               </BarChart>
             </ResponsiveContainer>
           )}
@@ -177,6 +179,7 @@ export default function DashboardPage({ showToast, storeId, stores }) {
             <ResponsiveContainer width="100%" height={240}>
               <PieChart>
                 <Pie
+                  isAnimationActive={false}
                   data={d.salesByCategory}
                   dataKey="total_revenue"
                   nameKey="name"

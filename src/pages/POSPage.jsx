@@ -8,6 +8,7 @@ import { formatTicket } from '../../shared/ticket';
 import { useDataRefresh } from '../context/DataRefreshContext';
 import { useStation } from '../context/StationContext';
 import { useFeature } from '../context/LicenseContext';
+import UpgradeModal, { TierBadge } from '../components/license/UpgradeModal';
 import { OpeningDialog, ClosingDialog, MovementDialog } from '../components/cash/CashDialogs';
 import useBarcodeScanner from '../hooks/useBarcodeScanner';
 import { normalizeBarcode } from '../../shared/barcode';
@@ -21,6 +22,7 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
   const [cashSession, setCashSession] = useState(null);
   // Argent en caisse (fond, espèces, clôture) : licence Entreprise uniquement.
   const cashSessions = useFeature('cashSessions');
+  const [upgrade, setUpgrade] = useState(false);
   const [lastFloat, setLastFloat] = useState(0);
   const [cashDialog, setCashDialog] = useState(null); // 'open' | 'close' | 'movement'
   const [paymentMethod, setPaymentMethod] = useState('cash');
@@ -93,7 +95,7 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
     if (barcodeRef.current) barcodeRef.current.focus();
   }, []);
 
-  useBarcodeScanner((code) => scanCode(code), { enabled: !cashDialog });
+  useBarcodeScanner((code) => scanCode(code), { enabled: !cashDialog && !upgrade });
 
   // Après un clic (quantité, catégorie, produit…), le curseur revient dans le champ de scan.
   function refocusScan(e) {
@@ -371,6 +373,13 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
             )}
           </div>
         )}
+        {!cashSessions && isAdmin && (
+          <div className="pos-cash">
+            <button type="button" className="pos-btn pos-btn--sm pos-btn--ghost" onClick={() => setUpgrade(true)}>
+              Clôture de caisse <TierBadge featureKey="cashSessions" />
+            </button>
+          </div>
+        )}
         <div className="pos-header__right">
           <span className="pos-header__user">{user?.username}</span>
           <span className="pos-header__shortcuts">F2 Scanner · F4 Payer · F10 Quitter</span>
@@ -581,6 +590,7 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
           </div>
         </div>
       </div>
+      {upgrade && <UpgradeModal featureKey="cashSessions" onClose={() => setUpgrade(false)} />}
       {cashDialog === 'open' && (
         <OpeningDialog
           userId={user?.id} lastFloat={lastFloat}

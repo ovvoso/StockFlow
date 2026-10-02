@@ -107,7 +107,9 @@ function createGuardedIpc(ipcMain, licenseService, { getDefaultStoreId = () => n
       const notifying = isMutation(channel)
         ? async (event, ...args) => {
           const result = await fn(event, ...args);
-          if (result?.success !== false) onMutation(channel, event);
+          // Le thème est un choix d'affichage propre au poste : rien à recharger.
+          const display = channel === 'settings:set' && args[0] === 'theme';
+          if (result?.success !== false && !display) onMutation(channel, event);
           return result;
         }
         : fn;
