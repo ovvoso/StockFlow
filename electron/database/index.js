@@ -382,6 +382,12 @@ function migrate() {
   db.run('CREATE INDEX IF NOT EXISTS idx_products_barcode ON products(barcode)');
   db.run('CREATE INDEX IF NOT EXISTS idx_activity_created_at ON activity_log(created_at)');
   db.run('CREATE INDEX IF NOT EXISTS idx_activity_category ON activity_log(category)');
+  // Vente faite hors ligne par une Caisse reliée : identifiant unique donné par la
+  // caisse, pour ne jamais l'enregistrer deux fois si l'envoi est répété.
+  if (!hasCol('sales', 'client_uid'))
+    db.run('ALTER TABLE sales ADD COLUMN client_uid TEXT DEFAULT NULL');
+  db.run('CREATE UNIQUE INDEX IF NOT EXISTS idx_sales_client_uid ON sales(client_uid) WHERE client_uid IS NOT NULL');
+
   // Adresse e-mail du Super Admin : réinitialisation de son mot de passe oublié.
   if (!hasCol('users', 'email'))
     db.run('ALTER TABLE users ADD COLUMN email TEXT DEFAULT NULL');

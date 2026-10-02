@@ -36,8 +36,17 @@ function getSaleItems(saleId) {
   `, [saleId]);
 }
 
-function createSale({ client_id, items, created_by, discount_type, discount_value, store_id, payment_method, payment_ref, require_session }, { registerCode: fromRegister } = {}) {
+/**
+ * `offline` : vente faite hors ligne par une Caisse reliée, envoyée à son retour
+ * ({ uid, ticketSeq, date }). Elle a déjà eu lieu : jamais refusée pour le stock,
+ * gardée avec son numéro de ticket et son heure, et jamais enregistrée deux fois.
+ */
+function createSale({ client_id, items, created_by, discount_type, discount_value, store_id, payment_method, payment_ref, require_session }, { registerCode: fromRegister, offline } = {}) {
   const db = getDb();
+  if (offline?.uid) {
+    const known = queryOne('SELECT id, register_code, ticket_seq, total FROM sales WHERE client_uid = ?', [offline.uid]);
+    if (known) return { success: true, duplicate: true, id: known.id, total: known.total, register_code: known.register_code, ticket_seq: known.ticket_seq };
+  }
   const { getSetting } = require('./settings');
   const tvaEnabled = getSetting('tva_enabled') === '1';
   const tvaRate = tvaEnabled ? Number(getSetting('tva_rate') || 0) : 0;
@@ -45,7 +54,7 @@ function createSale({ client_id, items, created_by, discount_type, discount_valu
   // Vente au-delà du stock affiché (réglage, activé par défaut) : le client est en
   // caisse avec l'article en main, c'est le stock du logiciel qui est faux. La vente
   // passe et une alerte « stock incohérent » est créée (voir notifications.js).
-  const sellBeyondStock = getSetting('sell_beyond_stock') !== '0';
+  const sellBeyondStock = !!offline || getSetting('sell_beyond_stock') !== '0';
   for (const item of items) {
     const p = queryOne('SELECT * FROM products WHERE id = ?', [item.product_id]);
     if (!p) return { success: false, error: `Produit ID ${item.product_id} introuvable` };
@@ -83,15 +92,21 @@ function createSale({ client_id, items, created_by, discount_type, discount_valu
   const { getOpenSession, PAYMENT_METHODS } = require('./cashSessions');
   const method = PAYMENT_METHODS.includes(payment_method) ? payment_method : 'cash';
   const session = created_by ? getOpenSession(registerCode, created_by) : null;
-  if (require_session && !session) {
+  if (require_session && !session && !offline) {
     return { success: false, code: 'SESSION_REQUIRED', error: 'Ouvrez la caisse (fond de caisse) avant de vendre.' };
   }
-  const ticketSeq = nextTicketSeq(registerCode);
+  // Hors ligne : le numéro imprimé sur le ticket est gardé s'il est libre.
+  const wanted = Number(offline?.ticketSeq);
+  const free = Number.isInteger(wanted) && wanted > 0
+    && !queryOne('SELECT 1 AS x FROM sales WHERE register_code = ? AND ticket_seq = ?', [registerCode, wanted]);
+  const ticketSeq = free ? wanted : nextTicketSeq(registerCode);
+  const date = offline?.date && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(offline.date) ? offline.date : null;
 
   db.run(
-    'INSERT INTO sales (client_id, subtotal, discount_type, discount_value, discount_amount, total, created_by, store_id, register_code, ticket_seq, payment_method, payment_ref, cash_session_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+    "INSERT INTO sales (client_id, subtotal, discount_type, discount_value, discount_amount, total, created_by, store_id, register_code, ticket_seq, payment_method, payment_ref, cash_session_id, client_uid, date) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,COALESCE(?, datetime('now')))",
     [client_id || null, subtotal, dType, dValue, discountAmount, total, created_by || null, store_id || null, registerCode, ticketSeq,
-      method, method === 'mobile' ? String(payment_ref || '').trim().slice(0, 40) || null : null, session?.id || null]
+      method, method === 'mobile' ? String(payment_ref || '').trim().slice(0, 40) || null : null, session?.id || null,
+      offline?.uid || null, date]
   );
   const saleId = lastId();
 

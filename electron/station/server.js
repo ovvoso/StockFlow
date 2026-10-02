@@ -144,7 +144,8 @@ function createPrincipalServer({ db, guardedIpc, certDir, appVersion, log = () =
     db.touchLinkedRegister(reg.id, user);
 
     // La caisse reçoit sa propre identité, pas celle du Poste principal.
-    if (channel === 'register:get') return send(res, 200, { result: { code: reg.code, name: reg.name } });
+    // lastTicketSeq : point de départ de la numérotation si la caisse doit vendre hors ligne.
+    if (channel === 'register:get') return send(res, 200, { result: { code: reg.code, name: reg.name, lastTicketSeq: db.currentTicketSeq(reg.code) } });
 
     const isLogin = channel === 'auth:login' || channel === 'auth:verifyPassword';
     // Par caisse ET par utilisateur : un caissier qui se trompe ne bloque pas ses collègues.

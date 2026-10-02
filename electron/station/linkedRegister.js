@@ -3,8 +3,12 @@
  * l'interface partent vers le Poste principal ; seuls le thème et l'impression
  * du ticket restent sur ce poste (docs/adr/0003).
  */
+const path = require('path');
 const client = require('./client');
 const { REGISTER_CHANNELS } = require('./policy');
+const { createOfflineStore } = require('./offline');
+
+const SYNC_MS = 5000;
 
 function startLinkedRegister(ipcMain, { station, app, receipt }) {
   const pairing = station.getPairing();
@@ -12,6 +16,10 @@ function startLinkedRegister(ipcMain, { station, app, receipt }) {
   const principalId = pairing.principal.fingerprint.slice(0, 23);
   let lastSearch = 0;
   let currentUser = null; // caissier connecté, transmis au Poste principal
+  // Hors ligne : copie locale et ventes en attente (electron/station/offline.js).
+  const offline = createOfflineStore(path.join(app.getPath('userData'), 'offline'));
+  let online = true;
+  const sentIds = new Map(); // vente hors ligne envoyée → son numéro sur le Poste principal
 
   /**
    * Poste principal injoignable : il a peut-être changé d'adresse (box redémarrée,
@@ -28,7 +36,7 @@ function startLinkedRegister(ipcMain, { station, app, receipt }) {
     return true;
   }
 
-  async function remote(channel, args) {
+  async function principal(channel, args) {
     try {
       return await client.rpc(pairing, version, channel, args, currentUser);
     } catch (err) {
@@ -36,6 +44,58 @@ function startLinkedRegister(ipcMain, { station, app, receipt }) {
       return client.rpc(pairing, version, channel, args, currentUser);
     }
   }
+
+  async function remote(channel, args) {
+    // Ventes en attente : les suivantes attendent leur tour, pour garder l'ordre des tickets.
+    if (channel === 'sales:create' && offline.pending() > 0) return offline.answer(channel, args).value;
+    try {
+      const result = await principal(channel, args);
+      online = true;
+      offline.remember(channel, args, result);
+      if (channel === 'auth:login' && result?.success) offline.rememberLogin(args[0], args[1], result.user);
+      return result;
+    } catch (err) {
+      if (err.message !== 'PRINCIPAL_UNREACHABLE') throw err;
+      online = false;
+      const local = offline.answer(channel, args);
+      if (!local.found) throw err;
+      return local.value;
+    }
+  }
+
+  // Envoi des ventes faites hors ligne dès que le Poste principal répond, dans l'ordre.
+  let syncing = false;
+  async function sync() {
+    if (syncing) return;
+    syncing = true;
+    try {
+      if (!offline.pending() && !online) {
+        await client.rpc(pairing, version, 'station:dataVersion', [], currentUser).then(() => { online = true; }, () => {});
+      }
+      for (let e = offline.next(); e; e = offline.next()) {
+        let r;
+        try {
+          r = await client.rpc(pairing, version, 'sales:createOffline', [e.payload], currentUser);
+        } catch (err) {
+          if (err.message === 'PRINCIPAL_UNREACHABLE') online = false;
+          break; // caisse révoquée, version différente… : on garde la file
+        }
+        online = true;
+        if (r?.success) {
+          sentIds.set(`offline-${e.uid}`, r.id);
+          offline.done(e.uid);
+        } else {
+          offline.reject(e.uid, r?.error || 'Refusée par le Poste principal');
+          console.error(`[Caisse reliée] Vente hors ligne refusée : ${r?.error}`);
+        }
+      }
+    } finally {
+      syncing = false;
+    }
+  }
+  setInterval(sync, SYNC_MS).unref?.();
+
+  ipcMain.handle('station:linkStatus', () => ({ online, pending: offline.pending() }));
 
   ipcMain.handle('station:setCurrentUser', (_e, username) => { currentUser = username || null; });
 
@@ -78,15 +138,21 @@ function startLinkedRegister(ipcMain, { station, app, receipt }) {
   });
 
   // Ticket : données demandées au Poste principal, impression sur l'imprimante de la caisse.
+  // Vente hors ligne : ticket construit localement tant qu'elle n'est pas envoyée.
+  const receiptData = (saleId) => {
+    if (sentIds.has(saleId)) return remote('receipt:data', [sentIds.get(saleId)]);
+    if (String(saleId).startsWith('offline-')) return offline.receiptData(saleId);
+    return remote('receipt:data', [saleId]);
+  };
   ipcMain.handle('receipt:print', async (_e, saleId) => {
-    const data = await remote('receipt:data', [saleId]);
+    const data = await receiptData(saleId);
     if (!data) return { success: false, error: 'Vente introuvable' };
     return receipt.printReceipt(data.sale, data.items, data.ctx);
   });
   // Ticket Z : imprimé sur l'imprimante de la caisse.
   ipcMain.handle('receipt:printZ', (_e, z, ctx) => receipt.printZ(z, ctx));
   ipcMain.handle('receipt:pdf', async (_e, saleId) => {
-    const data = await remote('receipt:data', [saleId]);
+    const data = await receiptData(saleId);
     if (!data) return { success: false, error: 'Vente introuvable' };
     return receipt.exportReceiptPDF(data.sale, data.items, data.ctx);
   });

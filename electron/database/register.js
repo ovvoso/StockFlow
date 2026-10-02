@@ -38,6 +38,13 @@ function nextTicketSeq(code = getRegister().code) {
   return next;
 }
 
+/** Dernier numéro de ticket attribué à une caisse (sans en consommer un). */
+function currentTicketSeq(code) {
+  const stored = Number(getSetting(`ticket_counter_${code}`)) || 0;
+  const maxUsed = queryOne('SELECT MAX(ticket_seq) AS m FROM sales WHERE register_code = ?', [code])?.m || 0;
+  return Math.max(stored, maxUsed);
+}
+
 /** Retrouve une vente à partir du numéro imprimé sur le ticket. */
 function findSaleIdByTicket(text) {
   const t = parseTicket(text, getRegister().code);
@@ -53,4 +60,4 @@ function migrateLegacySales() {
   run('UPDATE sales SET register_code = ?, ticket_seq = id WHERE register_code IS NULL', [DEFAULT_REGISTER_CODE]);
 }
 
-module.exports = { getRegister, saveRegister, nextTicketSeq, findSaleIdByTicket, migrateLegacySales };
+module.exports = { getRegister, saveRegister, nextTicketSeq, currentTicketSeq, findSaleIdByTicket, migrateLegacySales };
