@@ -6,6 +6,7 @@ import { useStation } from '../../context/StationContext';
 import MachineIdBox from './MachineIdBox';
 import LicenseImport from './LicenseImport';
 import { formatDate, daysText } from './licenseText';
+import { FEATURES, TIER_LABELS } from '../../../shared/features';
 
 // Paramètres > Licence (Super Admin) : détail de la licence et renouvellement.
 export default function LicenseSection({ showToast }) {
@@ -57,6 +58,21 @@ export default function LicenseSection({ showToast }) {
       <Modal title="Conditions d'utilisation de StockFlow" isOpen={cguOpen} onClose={() => setCguOpen(false)} width={760}>
         <CguText />
       </Modal>
+
+      {/* Seul endroit où paraissent les fonctionnalités non incluses : ailleurs, elles sont masquées. */}
+      <h4 className="lic-features__title">Ce que comprend votre licence</h4>
+      <ul className="lic-features">
+        {Object.entries(FEATURES).map(([key, f]) => {
+          const on = license.features?.[key] === true;
+          return (
+            <li key={key} className={on ? 'lic-features__item' : 'lic-features__item lic-features__item--off'}>
+              <span className="lic-features__mark" aria-hidden="true">{on ? '✓' : '—'}</span>
+              <span>{f.label}</span>
+              {!on && <span className="lic-features__tier">{TIER_LABELS[f.minTier]}</span>}
+            </li>
+          );
+        })}
+      </ul>
 
       <MachineIdBox machineId={status.machineId} />
 

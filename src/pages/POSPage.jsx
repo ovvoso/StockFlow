@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { FileText, Printer, ShoppingCart } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import AppLogo from '../components/AppLogo';
 import { money, currencySymbol } from '../utils/money';
@@ -6,14 +7,20 @@ import { LockIcon } from '../components/Sidebar';
 import { formatTicket } from '../../shared/ticket';
 import { useDataRefresh } from '../context/DataRefreshContext';
 import { useStation } from '../context/StationContext';
+import { useFeature } from '../context/LicenseContext';
 import { OpeningDialog, ClosingDialog, MovementDialog } from '../components/cash/CashDialogs';
 import useBarcodeScanner from '../hooks/useBarcodeScanner';
 import { normalizeBarcode } from '../../shared/barcode';
+
+// Au-delà, la grille ralentirait l'écran : on scanne ou on recherche.
+const GRID_LIMIT = 120;
 
 export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel = 'Quitter la caisse (F10)' }) {
   const { user, isAdmin } = useAuth();
   // Session de caisse (ouverture, clôture) et moyen de paiement.
   const [cashSession, setCashSession] = useState(null);
+  // Argent en caisse (fond, espèces, clôture) : licence Entreprise uniquement.
+  const cashSessions = useFeature('cashSessions');
   const [lastFloat, setLastFloat] = useState(0);
   const [cashDialog, setCashDialog] = useState(null); // 'open' | 'close' | 'movement'
   const [paymentMethod, setPaymentMethod] = useState('cash');
@@ -43,9 +50,27 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
   const [askClient, setAskClient] = useState(!isLinkedRegister);
   const [sellBeyondStock, setSellBeyondStock] = useState(true);
 
+  // Catalogue : chargé en entier une fois, puis seuls les produits modifiés depuis
+  // (stock après une vente, prix…) sont redemandés à chaque mise à jour.
+  const productSeq = useRef(-1);
+  const loadProducts = useCallback(async () => {
+    const { seq, rows, ids } = await window.api.products.getChanges(productSeq.current);
+    const first = productSeq.current === -1;
+    productSeq.current = seq;
+    if (first) return rows;
+    setProducts((cur) => {
+      const changed = new Map(rows.map((r) => [r.id, r]));
+      const alive = new Set(ids);
+      const kept = cur.filter((p) => alive.has(p.id)).map((p) => changed.get(p.id) || p);
+      const known = new Set(kept.map((p) => p.id));
+      return [...rows.filter((r) => !known.has(r.id)), ...kept];
+    });
+    return undefined;
+  }, []);
+
   const load = useCallback(async () => {
     const [p, c, cl, tvaEnabled, tvaRate, ask, beyond] = await Promise.all([
-      window.api.products.getAll(),
+      loadProducts(),
       window.api.categories.getAll(),
       window.api.clients.getAll(),
       window.api.settings.get('tva_enabled'),
@@ -53,11 +78,12 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
       window.api.settings.get(isLinkedRegister ? 'register_ask_client' : 'pos_ask_client'),
       window.api.settings.get('sell_beyond_stock'),
     ]);
-    setProducts(p); setCategories(c); setClients(cl);
+    if (p) setProducts(p);
+    setCategories(c); setClients(cl);
     setTva({ enabled: tvaEnabled === '1', rate: Number(tvaRate || 0) });
     setAskClient(ask === null ? !isLinkedRegister : ask === '1');
     setSellBeyondStock(beyond !== '0');
-  }, [isLinkedRegister]);
+  }, [isLinkedRegister, loadProducts]);
 
   useEffect(() => { load(); }, [load]);
   useDataRefresh(load);
@@ -202,11 +228,11 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
 
   // ── Session de caisse ───────────────────────────────────────
   const loadCash = useCallback(async () => {
-    if (!user?.id) return;
+    if (!user?.id || !cashSessions) return;
     const s = await window.api.cash.status(user.id);
     setCashSession(s.session);
     setLastFloat(s.lastFloat);
-  }, [user?.id]);
+  }, [user?.id, cashSessions]);
   useEffect(() => { loadCash(); }, [loadCash]);
   // Caisse ouverte pendant un encaissement : la vente se poursuit sans nouveau clic.
   useEffect(() => {
@@ -217,7 +243,7 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
   async function handlePayment() {
     if (cart.length === 0 || processing) return;
     // Pas de vente sans ouverture : fond de caisse demandé à la première vente du service.
-    if (!cashSession) { setPayAfterOpen(true); setCashDialog('open'); return; }
+    if (cashSessions && !cashSession) { setPayAfterOpen(true); setCashDialog('open'); return; }
     setProcessing(true);
 
     const r = await window.api.sales.create({
@@ -227,7 +253,7 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
       store_id: storeId || null,
       payment_method: paymentMethod,
       payment_ref: paymentRef,
-      require_session: true,
+      require_session: cashSessions,
     });
     if (r.code === 'SESSION_REQUIRED') { setProcessing(false); setCashSession(null); setPayAfterOpen(true); setCashDialog('open'); return; }
 
@@ -295,10 +321,10 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
           )}
           <div className="pos-success__actions">
             <button className="pos-btn pos-btn--lg pos-btn--primary" onClick={handlePrintReceipt}>
-              🖨️ Imprimer le ticket
+              <Printer size={18} aria-hidden="true" /> Imprimer le ticket
             </button>
             <button className="pos-btn pos-btn--lg" onClick={handleReceiptPDF}>
-              📄 Reçu PDF
+              <FileText size={18} aria-hidden="true" /> Reçu PDF
             </button>
             <button className="pos-btn pos-btn--lg pos-btn--accent" onClick={handleNewSale}>
               Nouvelle vente →
@@ -332,17 +358,19 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
             onKeyDown={handleBarcodeScan}
           />
         </div>
-        <div className="pos-cash">
-          <span className={`pos-cash__state ${cashSession ? 'pos-cash__state--open' : ''}`}>
-            {cashSession ? 'Caisse ouverte' : 'Caisse fermée'}
-          </span>
-          {isAdmin && (
-            <button type="button" className="pos-btn pos-btn--sm pos-btn--ghost" onClick={() => setCashDialog('movement')} title="Entrée / sortie d'espèces">± Espèces</button>
-          )}
-          {cashSession && (
-            <button type="button" className="pos-btn pos-btn--sm pos-btn--ghost" onClick={() => setCashDialog('close')}>Clôturer</button>
-          )}
-        </div>
+        {cashSessions && (
+          <div className="pos-cash">
+            <span className={`pos-cash__state ${cashSession ? 'pos-cash__state--open' : ''}`}>
+              {cashSession ? 'Caisse ouverte' : 'Caisse fermée'}
+            </span>
+            {isAdmin && (
+              <button type="button" className="pos-btn pos-btn--sm pos-btn--ghost" onClick={() => setCashDialog('movement')} title="Entrée / sortie d'espèces">± Espèces</button>
+            )}
+            {cashSession && (
+              <button type="button" className="pos-btn pos-btn--sm pos-btn--ghost" onClick={() => setCashDialog('close')}>Clôturer</button>
+            )}
+          </div>
+        )}
         <div className="pos-header__right">
           <span className="pos-header__user">{user?.username}</span>
           <span className="pos-header__shortcuts">F2 Scanner · F4 Payer · F10 Quitter</span>
@@ -374,7 +402,7 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
 
           {/* Grid */}
           <div className="pos-grid">
-            {filtered.map(p => {
+            {filtered.slice(0, GRID_LIMIT).map(p => {
               const inCart = cart.find(c => c.product_id === p.id);
               return (
                 <button key={p.id} className={`pos-product-card ${inCart ? 'pos-product-card--in-cart' : ''}`}
@@ -396,6 +424,11 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
             })}
             {filtered.length === 0 && (
               <div className="pos-grid__empty">Aucun produit trouvé</div>
+            )}
+            {filtered.length > GRID_LIMIT && (
+              <div className="pos-grid__more">
+                {filtered.length - GRID_LIMIT} autres produits : scannez ou affinez la recherche.
+              </div>
             )}
           </div>
         </div>
@@ -420,7 +453,7 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
           <div className="pos-cart__items">
             {cart.length === 0 ? (
               <div className="pos-cart__empty">
-                <span className="pos-cart__empty-icon">🛒</span>
+                <span className="pos-cart__empty-icon"><ShoppingCart size={40} aria-hidden="true" /></span>
                 <p>Scannez ou cliquez un produit</p>
               </div>
             ) : (

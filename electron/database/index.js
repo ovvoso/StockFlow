@@ -26,6 +26,7 @@ const company = require('./company');
 const register = require('./register');
 const linkedRegisters = require('./linkedRegisters');
 const cashSessions = require('./cashSessions');
+const inventory = require('./inventory');
 
 function isReady() { return getDb() !== null; }
 function getDbPath() { return _dbPath; }
@@ -381,6 +382,58 @@ function migrate() {
   db.run('CREATE INDEX IF NOT EXISTS idx_products_barcode ON products(barcode)');
   db.run('CREATE INDEX IF NOT EXISTS idx_activity_created_at ON activity_log(created_at)');
   db.run('CREATE INDEX IF NOT EXISTS idx_activity_category ON activity_log(category)');
+  // Adresse e-mail du Super Admin : réinitialisation de son mot de passe oublié.
+  if (!hasCol('users', 'email'))
+    db.run('ALTER TABLE users ADD COLUMN email TEXT DEFAULT NULL');
+  if (!hasCol('users', 'email_verified'))
+    db.run('ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0');
+
+  // Lignes de vente, d'achat et de retour : jointures des rapports et des fiches.
+  db.run('CREATE INDEX IF NOT EXISTS idx_sale_items_sale ON sale_items(sale_id)');
+  db.run('CREATE INDEX IF NOT EXISTS idx_sale_items_product ON sale_items(product_id)');
+  db.run('CREATE INDEX IF NOT EXISTS idx_purchase_items_purchase ON purchase_items(purchase_id)');
+  db.run('CREATE INDEX IF NOT EXISTS idx_purchase_items_product ON purchase_items(product_id)');
+  db.run('CREATE INDEX IF NOT EXISTS idx_return_items_return ON return_items(return_id)');
+  db.run('CREATE INDEX IF NOT EXISTS idx_returns_sale ON returns(sale_id)');
+  db.run('CREATE INDEX IF NOT EXISTS idx_sales_store ON sales(store_id)');
+  db.run('CREATE INDEX IF NOT EXISTS idx_sales_client ON sales(client_id)');
+  db.run('CREATE INDEX IF NOT EXISTS idx_sales_session ON sales(cash_session_id)');
+
+  // Inventaire physique : comptage par scan, puis validation qui aligne le stock.
+  db.run(`CREATE TABLE IF NOT EXISTS inventories (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    status TEXT NOT NULL DEFAULT 'open',
+    created_by INTEGER,
+    started_at TEXT DEFAULT (datetime('now')),
+    finished_at TEXT
+  )`);
+  db.run(`CREATE TABLE IF NOT EXISTS inventory_lines (
+    inventory_id INTEGER NOT NULL,
+    product_id INTEGER NOT NULL,
+    counted INTEGER NOT NULL DEFAULT 0,
+    expected INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT DEFAULT (datetime('now')),
+    PRIMARY KEY (inventory_id, product_id),
+    FOREIGN KEY (inventory_id) REFERENCES inventories(id) ON DELETE CASCADE,
+    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+  )`);
+
+  // Produits modifiés : chaque création ou modification (stock compris) reçoit un
+  // numéro croissant. Le Mode Caisse ne redemande que les produits changés depuis
+  // son dernier chargement, au lieu du catalogue entier à chaque vente.
+  if (!hasCol('products', 'change_seq'))
+    db.run('ALTER TABLE products ADD COLUMN change_seq INTEGER NOT NULL DEFAULT 0');
+  db.run('CREATE TABLE IF NOT EXISTS change_counter (id INTEGER PRIMARY KEY CHECK (id = 1), n INTEGER NOT NULL)');
+  db.run('INSERT OR IGNORE INTO change_counter (id, n) VALUES (1, 0)');
+  db.run('CREATE INDEX IF NOT EXISTS idx_products_change_seq ON products(change_seq)');
+  for (const event of ['INSERT', 'UPDATE']) {
+    db.run(`CREATE TRIGGER IF NOT EXISTS trg_products_${event.toLowerCase()}_seq AFTER ${event} ON products
+      ${event === 'UPDATE' ? 'WHEN NEW.change_seq = OLD.change_seq' : ''}
+      BEGIN
+        UPDATE change_counter SET n = n + 1 WHERE id = 1;
+        UPDATE products SET change_seq = (SELECT n FROM change_counter WHERE id = 1) WHERE id = NEW.id;
+      END`);
+  }
 
   company.migrateLegacyStoreInfo();
 
@@ -395,6 +448,7 @@ const TRANSACTIONAL = [
   'createPurchase', 'deletePurchase',
   'createReturn', 'deleteReturn',
   'deleteStore', 'seedDemoData',
+  'validateInventory',
 ];
 
 function withTransactions(api) {
@@ -410,6 +464,7 @@ module.exports = withTransactions({
   initialize, isReady, getDbPath, reloadDb, replaceDatabase, closeDb, saveNow,
   ...users,
   ...products,
+  ...inventory,
   ...categories,
   ...clients,
   ...suppliers,

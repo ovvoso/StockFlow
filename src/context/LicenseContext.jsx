@@ -23,3 +23,9 @@ export function useFeature(key) {
   const { status } = useLicense();
   return status?.license?.features?.[key] === true;
 }
+
+/** Fonction « inclus ? » pour plusieurs fonctionnalités (clé absente = incluse partout). */
+export function useIncludes() {
+  const { status } = useLicense();
+  return (key) => !key || status?.license?.features?.[key] === true;
+}

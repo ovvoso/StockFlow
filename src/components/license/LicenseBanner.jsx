@@ -1,4 +1,5 @@
 import React from 'react';
+import { Hourglass } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useLicense } from '../../context/LicenseContext';
 import { expiringText } from './licenseText';
@@ -12,7 +13,7 @@ export default function LicenseBanner({ onOpenLicense }) {
 
   return (
     <div className="lic-banner" role="status">
-      <span className="lic-banner__icon">⏳</span>
+      <span className="lic-banner__icon"><Hourglass size={18} aria-hidden="true" /></span>
       <span className="lic-banner__text">
         {expiringText(status)}
         {!isSuperAdmin && ' Prévenez le Super Admin pour la renouveler.'}

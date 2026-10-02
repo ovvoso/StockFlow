@@ -33,10 +33,25 @@ const RESERVED = {
   'promotions:toggle':    { feature: 'promotions' },
   'promotions:getActive':     { feature: 'promotions', fallback: () => [] },
   'promotions:getForProduct': { feature: 'promotions', fallback: () => null },
+  'inventory:getOpen':    { feature: 'inventory', fallback: () => null },
+  'inventory:get':        { feature: 'inventory' },
+  'inventory:list':       { feature: 'inventory' },
+  'inventory:start':      { feature: 'inventory' },
+  'inventory:count':      { feature: 'inventory' },
+  'inventory:removeLine': { feature: 'inventory' },
+  'inventory:validate':   { feature: 'inventory' },
+  'inventory:cancel':     { feature: 'inventory' },
   'activity:getLog':      { feature: 'activityLog' },
   'activity:getStats':    { feature: 'activityLog' },
   'activity:clear':       { feature: 'activityLog' },
-  'cash:listSessions':    { feature: 'reports' },
+  // Argent en caisse (Entreprise). Le Mode Caisse demande l'état de la session à
+  // l'ouverture : réponse neutre, sans session, pour les autres licences.
+  'cash:status':          { feature: 'cashSessions', fallback: () => ({ session: null, lastFloat: 0, unavailable: true }) },
+  'cash:open':            { feature: 'cashSessions' },
+  'cash:movement':        { feature: 'cashSessions' },
+  'cash:close':           { feature: 'cashSessions' },
+  'cash:listSessions':    { feature: 'cashSessions' },
+  'receipt:printZ':       { feature: 'cashSessions' },
   'drive:status':         { feature: 'driveBackup', fallback: () => ({ connected: false, unavailable: true }) },
   'drive:connect':        { feature: 'driveBackup' },
   'drive:disconnect':     { feature: 'driveBackup' },
@@ -59,7 +74,7 @@ const STATUS_TTL_MS = 60 * 1000;
 
 // Actions qui modifient les données : après leur succès, les écrans ouverts
 // (ce poste et les Caisses reliées) sont prévenus pour se mettre à jour.
-const MUTATION = /^(create|update|delete|toggle|set|save|restore|clear|seed|import|cancel|revoke|reactivate|rename|mark|setup|activate|open|close|movement)/i;
+const MUTATION = /^(create|update|delete|toggle|set|save|restore|clear|seed|import|cancel|revoke|reactivate|rename|mark|setup|activate|open|close|movement|start|count|validate|remove)/i;
 function isMutation(channel) {
   const action = channel.split(':')[1] || '';
   return MUTATION.test(action) && channel !== 'station:setCurrentUser';

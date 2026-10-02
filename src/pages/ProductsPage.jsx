@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { FileText, Tag } from 'lucide-react';
 import useBarcodeScanner from '../hooks/useBarcodeScanner';
 import { normalizeBarcode } from '../../shared/barcode';
 import Modal from '../components/Modal';
@@ -201,9 +202,9 @@ export default function ProductsPage({ showToast }) {
         <div className="page__actions">
           {isAdmin && <button className="btn btn--ghost" onClick={openCatCreate}>+ Catégorie</button>}
           <button className="btn btn--ghost" onClick={handlePrintLabels} disabled={exporting}>
-            {exporting ? 'Export…' : '🏷️ Étiquettes'}
+            {exporting ? 'Export…' : <><Tag size={16} aria-hidden="true" /> Étiquettes</>}
           </button>
-          <button className="btn btn--ghost" onClick={handleExportPDF} disabled={exporting}>📄 PDF</button>
+          <button className="btn btn--ghost" onClick={handleExportPDF} disabled={exporting}><FileText size={16} aria-hidden="true" /> PDF</button>
           <button className="btn btn--primary" onClick={openCreate}>+ Produit</button>
         </div>
       </div>
@@ -301,7 +302,7 @@ export default function ProductsPage({ showToast }) {
           <div className="labels-bar">
             <span>{selectedForLabels.length} sélectionné(s)</span>
             <button className="btn btn--primary btn--sm" onClick={handlePrintLabels}>
-              🏷️ Imprimer les étiquettes sélectionnées
+              <Tag size={16} aria-hidden="true" /> Imprimer les étiquettes sélectionnées
             </button>
             <button className="btn btn--ghost btn--sm" onClick={() => setSelectedForLabels([])}>
               Désélectionner

@@ -7,7 +7,8 @@ import SplashScreen from './pages/SplashScreen';
 import LicenseActivationPage from './pages/LicenseActivationPage';
 import LicenseExpiredPage from './pages/LicenseExpiredPage';
 import ClockErrorPage from './pages/ClockErrorPage';
-import { LicenseProvider, useFeature } from './context/LicenseContext';
+import { LicenseProvider, useFeature, useIncludes } from './context/LicenseContext';
+import RecoveryEmailBanner from './components/RecoveryEmailBanner';
 import LicenseBanner from './components/license/LicenseBanner';
 import CGUPage from './pages/CGUPage';
 import { CGU_VERSION } from './data/cgu';
@@ -24,6 +25,7 @@ import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 import ProductsPage from './pages/ProductsPage';
 import SalesPage from './pages/SalesPage';
+import InventoryPage from './pages/InventoryPage';
 import PromotionsPage from './pages/PromotionsPage';
 import ClientsPage from './pages/ClientsPage';
 import SuppliersPage from './pages/SuppliersPage';
@@ -36,7 +38,7 @@ import ExportsPage from './pages/ExportsPage';
 import ReportsPage from './pages/ReportsPage';
 import POSPage from './pages/POSPage';
 import RegistersPage from './pages/RegistersPage';
-import Sidebar from './components/Sidebar';
+import Sidebar, { NAV } from './components/Sidebar';
 import Toast from './components/Toast';
 
 // Caisse reliée : vérifie la liaison avec le Poste principal sans quitter le Mode Caisse.
@@ -101,6 +103,7 @@ function AppLayout({ onLock }) {
   const pages = {
     dashboard:  <DashboardPage  showToast={showToast} {...storeProps} />,
     products:   <ProductsPage   showToast={showToast} />,
+    inventory:  <InventoryPage  showToast={showToast} />,
     sales:      <SalesPage      showToast={showToast} {...storeProps} />,
     promotions: <PromotionsPage showToast={showToast} />,
     purchases:  <PurchasesPage  showToast={showToast} {...storeProps} />,
@@ -115,9 +118,23 @@ function AppLayout({ onLock }) {
     settings:   <SettingsPage   showToast={showToast} stores={stores} reloadStores={loadStores} />,
   };
 
+  // Écran réservé à une licence qui ne l'inclut pas (ou plus) : retour au Dashboard.
+  const includes = useIncludes();
+  const allowed = (id) => includes(NAV.find((n) => n.id === id)?.feature);
+  useEffect(() => {
+    if (!allowed(page)) setPage('dashboard');
+    if (posMode && !allowed('pos')) setPosMode(false);
+  });
+
   function handleNavigate(p) {
+    if (!allowed(p)) return;
     if (p === 'pos') { setPosMode(true); return; }
     setPage(p);
+  }
+
+  function openRecoveryEmail() {
+    setPage('settings');
+    setTimeout(() => document.getElementById('settings-recovery-email')?.scrollIntoView({ behavior: 'smooth' }), 50);
   }
 
   function openLicense() {
@@ -164,6 +181,7 @@ function AppLayout({ onLock }) {
       />
       <main className="main-content">
         <LicenseBanner onOpenLicense={openLicense} />
+        <RecoveryEmailBanner onOpenSettings={openRecoveryEmail} />
         {pages[page] || pages.dashboard}
       </main>
       {toast && <Toast key={toast.key} message={toast.message} type={toast.type} onClose={clearToast} />}

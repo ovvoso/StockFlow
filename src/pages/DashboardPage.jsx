@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { BadgePercent, CalendarDays, Package, ShoppingCart, Tag, Truck, Undo2, Users, Wallet } from 'lucide-react';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Legend,
@@ -6,10 +7,11 @@ import {
 import StatCard from '../components/StatCard';
 import { money, currencySymbol } from '../utils/money';
 import { useDataRefresh } from '../context/DataRefreshContext';
+import { useFeature } from '../context/LicenseContext';
 
 // Palette de secours pour les catégories sans couleur définie
 const CHART_PALETTE = [
-  '#e8a838', '#3dd68c', '#42a5f5', '#ef5350',
+  '#3b82f6', '#3dd68c', '#e8a838', '#ef5350',
   '#f0b429', '#e040fb', '#26c6da', '#ff7043', '#ab47bc', '#66bb6a',
 ];
 
@@ -27,6 +29,7 @@ function fmtDayLong(day) {
 
 export default function DashboardPage({ showToast, storeId, stores }) {
   const [d, setD] = useState(null);
+  const promotions = useFeature('promotions');
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
@@ -57,7 +60,7 @@ export default function DashboardPage({ showToast, storeId, stores }) {
   const evoUp = evolution !== null && evolution >= 0;
 
   // ── Couleurs recharts (lues depuis le thème actif) ──────────
-  const accentColor = cssVar('--accent')  || '#e8a838';
+  const accentColor = cssVar('--accent')  || '#3b82f6';
   const borderColor = cssVar('--border')  || '#2a3048';
   const text3Color  = cssVar('--text-3')  || '#6a7394';
   const tooltipStyle = {
@@ -77,28 +80,30 @@ export default function DashboardPage({ showToast, storeId, stores }) {
             {storeName ? `Boutique : ${storeName}` : 'Toutes les boutiques'}
           </p>
         </div>
-        <button className="btn btn--ghost" onClick={handleSeed}>Charger données démo</button>
+        {process.env.NODE_ENV !== 'production' && d.totalProducts === 0 && (
+          <button className="btn btn--ghost" onClick={handleSeed}>Charger données démo</button>
+        )}
       </div>
 
       {/* ── Stat cards ─────────────────────────────────────────── */}
       <div className="stats-grid stats-grid--6">
-        <StatCard icon="📦" label="Produits"      value={f(d.totalProducts)} />
-        <StatCard icon="🛒" label="Ventes"        value={f(d.totalSales)}    subtitle={`${money(d.revenue)}`} />
-        <StatCard icon="▽"  label="Achats"        value={f(d.totalPurchases)} subtitle={`${money(d.totalPurchasesCost)}`} />
-        <StatCard icon="💰" label="Bénéfice brut"
+        <StatCard icon={<Package size={22} aria-hidden="true" />} label="Produits"      value={f(d.totalProducts)} />
+        <StatCard icon={<ShoppingCart size={22} aria-hidden="true" />} label="Ventes"        value={f(d.totalSales)}    subtitle={`${money(d.revenue)}`} />
+        <StatCard icon={<Truck size={22} aria-hidden="true" />} label="Achats"        value={f(d.totalPurchases)} subtitle={`${money(d.totalPurchasesCost)}`} />
+        <StatCard icon={<Wallet size={22} aria-hidden="true" />} label="Bénéfice brut"
           value={`${money(d.revenue - d.totalCostSold)}`}
           subtitle={d.revenue > 0 ? `Marge : ${((d.revenue - d.totalCostSold) / d.revenue * 100).toFixed(1)}%` : ''}
           accent />
-        <StatCard icon="📅" label="Ventes du jour" value={f(d.todaySales.count)} subtitle={`${money(d.todaySales.total)}`} />
-        <StatCard icon="👥" label="Clients"        value={f(d.totalClients)} />
+        <StatCard icon={<CalendarDays size={22} aria-hidden="true" />} label="Ventes du jour" value={f(d.todaySales.count)} subtitle={`${money(d.todaySales.total)}`} />
+        <StatCard icon={<Users size={22} aria-hidden="true" />} label="Clients"        value={f(d.totalClients)} />
         {d.totalDiscounts > 0 && (
-          <StatCard icon="🏷️" label="Remises" value={`${money(d.totalDiscounts)}`} />
+          <StatCard icon={<Tag size={22} aria-hidden="true" />} label="Remises" value={`${money(d.totalDiscounts)}`} />
         )}
         {d.totalReturns > 0 && (
-          <StatCard icon="↩" label="Retours" value={f(d.totalReturns)} subtitle={`${money(d.totalReturnsCost)} avoirs`} />
+          <StatCard icon={<Undo2 size={22} aria-hidden="true" />} label="Retours" value={f(d.totalReturns)} subtitle={`${money(d.totalReturnsCost)} avoirs`} />
         )}
-        {d.activePromotions > 0 && (
-          <StatCard icon="★" label="Promotions" value={f(d.activePromotions)} subtitle="actives" />
+        {promotions && d.activePromotions > 0 && (
+          <StatCard icon={<BadgePercent size={22} aria-hidden="true" />} label="Promotions" value={f(d.activePromotions)} subtitle="actives" />
         )}
       </div>
 

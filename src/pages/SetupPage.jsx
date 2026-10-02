@@ -7,16 +7,18 @@ export default function SetupPage({ onComplete }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
+  const [email, setEmail] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
   async function handleCreate(e) {
     e.preventDefault();
-    if (!username.trim() || !password.trim()) { setError('Tous les champs sont requis'); return; }
+    if (!username.trim() || !password.trim() || !email.trim()) { setError('Tous les champs sont requis'); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError('Adresse e-mail invalide'); return; }
     if (password.length < 6) { setError('Mot de passe min. 6 caractères'); return; }
     if (password !== confirm) { setError('Les mots de passe ne correspondent pas'); return; }
     setLoading(true);
-    const r = await window.api.setup.createSuperAdmin(username.trim(), password);
+    const r = await window.api.setup.createSuperAdmin(username.trim(), password, email.trim());
     if (r.success) {
       onComplete();
     } else {
@@ -68,6 +70,11 @@ export default function SetupPage({ onComplete }) {
             <div className="form-group">
               <label>Identifiant</label>
               <input value={username} onChange={e => setUsername(e.target.value)} placeholder="Ex: superadmin" autoFocus />
+            </div>
+            <div className="form-group">
+              <label>Adresse e-mail</label>
+              <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="Ex: boutique@gmail.com" />
+              <small className="form-hint">En cas d'oubli du mot de passe, un code de réinitialisation y est envoyé.</small>
             </div>
             <div className="form-group">
               <label>Mot de passe</label>

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Package, Receipt, Truck, Users } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { money, currencySymbol } from '../utils/money';
 
@@ -50,7 +51,7 @@ function makeFilename(title, period, month, ext) {
 const EXPORTS = [
   {
     key:       'products',
-    icon:      '⬢',
+    icon:      Package,
     title:     'Produits',
     sheetName: 'Produits',
     desc:      'Catalogue complet : prix, stock et catégories.',
@@ -67,7 +68,7 @@ const EXPORTS = [
   },
   {
     key:       'clients',
-    icon:      '○',
+    icon:      Users,
     title:     'Clients',
     sheetName: 'Clients',
     desc:      'Liste complète des clients avec coordonnées.',
@@ -82,7 +83,7 @@ const EXPORTS = [
   },
   {
     key:       'sales',
-    icon:      '◇',
+    icon:      Receipt,
     title:     'Ventes',
     sheetName: 'Ventes',
     desc:      'Historique des ventes selon la période.',
@@ -99,7 +100,7 @@ const EXPORTS = [
   },
   {
     key:       'purchases',
-    icon:      '▽',
+    icon:      Truck,
     title:     'Achats',
     sheetName: 'Achats',
     desc:      'Historique des achats selon la période.',
@@ -208,7 +209,7 @@ export default function ExportsPage({ showToast }) {
         {EXPORTS.map(exp => (
           <div key={exp.key} className="export-card">
             <div className="export-card__header">
-              <span className="export-card__icon">{exp.icon}</span>
+              <span className="export-card__icon"><exp.icon size={24} aria-hidden="true" /></span>
               <div className="export-card__meta">
                 <h3 className="export-card__title">{exp.title}</h3>
                 <p className="export-card__desc">{exp.desc}</p>

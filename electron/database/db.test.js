@@ -276,3 +276,64 @@ test('code-barres scanné en AZERTY (« (àààà… ») : retrouvé, enregistr�
   assert.equal(db.getProductByBarcode('PRD-001').name, 'Interne', 'un code alphanumérique reste tel quel');
   db.closeDb();
 });
+
+test('Mode Caisse : seuls les produits modifiés depuis le dernier chargement sont renvoyés', async () => {
+  freshDir();
+  const db = freshDb();
+  await db.initialize();
+  db.createProduct({ name: 'Riz', price: 1000, quantity: 10 });
+  db.createProduct({ name: 'Huile', price: 2000, quantity: 5 });
+  const all = db.getProductChanges(-1);
+  assert.equal(all.rows.length, 2);
+  assert.deepEqual(db.getProductChanges(all.seq).rows, [], 'rien de neuf');
+
+  const riz = all.rows.find((p) => p.name === 'Riz');
+  db.createSale({ items: [{ product_id: riz.id, quantity: 3 }] });
+  const after = db.getProductChanges(all.seq);
+  assert.deepEqual(after.rows.map((p) => [p.name, p.quantity]), [['Riz', 7]], 'le stock vendu remonte seul');
+
+  db.deleteProduct(all.rows.find((p) => p.name === 'Huile').id);
+  assert.equal(db.getProductChanges(after.seq).ids.length, 1, 'le produit supprimé disparaît de la liste');
+  db.closeDb();
+});
+
+test('journal de plus d\'un an : archivé en CSV puis retiré de la base', async () => {
+  const dir = freshDir();
+  const db = freshDb();
+  await db.initialize();
+  db.logActivity('create', 'sale', 'Vente récente', null, 'awa');
+  require('./db').getDb().run("INSERT INTO activity_log (action, category, details, username, created_at) VALUES ('create','sale','Vente ancienne','awa', datetime('now','-14 months'))");
+  const archives = path.join(dir, 'archives');
+  assert.equal(db.archiveOldActivity(archives), 1);
+  assert.equal(db.getActivityLog({}).total, 1);
+  const csv = fs.readFileSync(path.join(archives, fs.readdirSync(archives)[0]), 'utf8');
+  assert.match(csv, /Vente ancienne/);
+  db.closeDb();
+});
+
+test('inventaire : scans comptés, validation qui aligne le stock et garde les écarts', async () => {
+  freshDir();
+  const db = freshDb();
+  await db.initialize();
+  db.createProduct({ name: 'Riz', price: 1000, quantity: 10 });
+  db.createProduct({ name: 'Huile', price: 2000, quantity: 5 });
+  db.createProduct({ name: 'Sucre', price: 800, quantity: 7 });
+  const [riz, huile, sucre] = ['Riz', 'Huile', 'Sucre'].map((n) => db.getAllProducts().find((p) => p.name === n));
+
+  const inv = db.startInventory(null).inventory;
+  assert.equal(db.startInventory(null).inventory.id, inv.id, 'un seul inventaire ouvert à la fois');
+  for (let i = 0; i < 8; i++) db.countProduct(inv.id, riz.id);      // 8 scans
+  db.countProduct(inv.id, huile.id, { set: 5 });                     // saisi : conforme
+  const open = db.getInventory(inv.id);
+  assert.deepEqual(open.lines.map((l) => [l.name, l.counted, l.expected, l.difference]).sort(),
+    [['Huile', 5, 5, 0], ['Riz', 8, 10, -2]]);
+
+  assert.deepEqual(db.validateInventory(inv.id), { success: true, products: 2, gaps: 1 });
+  assert.equal(db.getProductById(riz.id).quantity, 8);
+  assert.equal(db.getProductById(sucre.id).quantity, 7, 'non compté : inchangé');
+  db.createSale({ items: [{ product_id: riz.id, quantity: 1 }] });
+  assert.equal(db.getInventory(inv.id).lines.find((l) => l.name === 'Riz').difference, -2, 'écart figé à la validation');
+  assert.equal(db.countProduct(inv.id, riz.id).success, false, 'inventaire clos');
+  assert.equal(db.listInventories()[0].gaps, 1);
+  db.closeDb();
+});

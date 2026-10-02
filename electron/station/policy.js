@@ -15,6 +15,7 @@ const REGISTER_CHANNELS = new Set([
   'auth:verifyPassword',
   'products:getAll',
   'products:getByBarcode',
+  'products:getChanges',
   'categories:getAll',
   'promotions:getActive',
   'promotions:getForProduct',

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { CloudUpload, FolderOpen, RefreshCw, Save, Zap } from 'lucide-react';
 import ConfirmModal from '../components/ConfirmModal';
 import { useConfirm } from '../hooks/useConfirm';
 import { useAuth } from '../context/AuthContext';
@@ -8,7 +9,6 @@ import SecuritySection from '../components/SecuritySection';
 import RegisterSection from '../components/RegisterSection';
 import PosSettingsSection from '../components/PosSettingsSection';
 import { useFeature } from '../context/LicenseContext';
-import UpgradeModal, { TierBadge } from '../components/license/UpgradeModal';
 import { money, currencySymbol } from '../utils/money';
 
 export default function SettingsPage({ showToast, stores, reloadStores }) {
@@ -27,7 +27,7 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
   // ── Licence : fonctionnalités réservées ─────────────────────
   const driveIncluded = useFeature('driveBackup');
   const multiStoreIncluded = useFeature('multiStore');
-  const [upgradeFeature, setUpgradeFeature] = useState(null);
+  const posModeIncluded = useFeature('posMode');
 
   // ── Google Drive ─────────────────────────────────────────────
   const [drive, setDrive]           = useState({ connected: false, email: null, lastUpload: null, lastUploadStatus: 'success', autoBackup: '0', autoBackupFreq: 'daily' });
@@ -227,6 +227,8 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
         </div>
       </div>
 
+      {/* ══════ GOOGLE DRIVE (licence Pro) ══════ */}
+      {driveIncluded && (<>
       {/* ══════ GOOGLE DRIVE ══════ */}
       <div className="settings-section">
         <h2 className="settings-section__title">Google Drive</h2>
@@ -235,13 +237,6 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
         </p>
       </div>
 
-      {!driveIncluded ? (
-        <div className="card locked-card">
-          <TierBadge featureKey="driveBackup" />
-          <p>La sauvegarde automatique de vos données sur Google Drive est incluse dans la licence Pro.</p>
-          <button type="button" className="btn btn--ghost" onClick={() => setUpgradeFeature('driveBackup')}>En savoir plus</button>
-        </div>
-      ) : (
       <div className="drive-card card">
 
         {/* ── Statut + actions principales ── */}
@@ -328,10 +323,10 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
           {/* ── Boutons actions ── */}
           <div className="drive-section drive-btns">
             <button className="btn btn--primary" onClick={handleDriveUpload} disabled={driveLoading}>
-              {driveLoading ? '⏳ En cours…' : '☁ Sauvegarder maintenant'}
+              {driveLoading ? 'En cours…' : <><CloudUpload size={16} aria-hidden="true" /> Sauvegarder maintenant</>}
             </button>
             <button className="btn btn--ghost" onClick={handleDriveList} disabled={driveFilesLoading}>
-              {driveFilesLoading ? '⏳' : '↻ Actualiser'}
+              {driveFilesLoading ? '…' : <><RefreshCw size={15} aria-hidden="true" /> Actualiser</>}
             </button>
           </div>
 
@@ -379,7 +374,7 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
 
         </>)}
       </div>
-      )}
+      </>)}
 
       {/* ══════ SAUVEGARDE / RESTAURATION ══════ */}
       <div className="settings-section">
@@ -418,21 +413,21 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
           <h3 className="card__title">Actions</h3>
           <div className="backup-actions">
             <button className="backup-action-btn" onClick={handleBackupManual} disabled={backingUp || restoring}>
-              <span className="backup-action-btn__icon">💾</span>
+              <span className="backup-action-btn__icon"><Save size={22} aria-hidden="true" /></span>
               <div className="backup-action-btn__text">
                 <strong>{backingUp ? 'En cours…' : 'Sauvegarder vers un fichier'}</strong>
                 <small>Choisir un emplacement (clé USB, dossier…)</small>
               </div>
             </button>
             <button className="backup-action-btn" onClick={handleAutoBackup} disabled={backingUp || restoring}>
-              <span className="backup-action-btn__icon">⚡</span>
+              <span className="backup-action-btn__icon"><Zap size={22} aria-hidden="true" /></span>
               <div className="backup-action-btn__text">
                 <strong>Sauvegarde rapide</strong>
                 <small>Sauvegarde automatique dans le dossier StockFlow</small>
               </div>
             </button>
             <button className="backup-action-btn backup-action-btn--restore" onClick={handleRestoreFile} disabled={backingUp || restoring}>
-              <span className="backup-action-btn__icon">📂</span>
+              <span className="backup-action-btn__icon"><FolderOpen size={22} aria-hidden="true" /></span>
               <div className="backup-action-btn__text">
                 <strong>{restoring ? 'Restauration…' : 'Restaurer depuis un fichier'}</strong>
                 <small>Sélectionner un fichier .db de sauvegarde</small>
@@ -571,9 +566,9 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
           </div>
         ) : !addingStore ? (
           <div style={{ padding: '12px 20px' }}>
-            <button className="btn btn--ghost" onClick={() => (multiStoreIncluded ? setAddingStore(true) : setUpgradeFeature('multiStore'))}>
-              + Ajouter une boutique {!multiStoreIncluded && <TierBadge featureKey="multiStore" />}
-            </button>
+            {multiStoreIncluded && (
+              <button className="btn btn--ghost" onClick={() => setAddingStore(true)}>+ Ajouter une boutique</button>
+            )}
           </div>
         ) : (
           <div className="store-add-form">
@@ -645,11 +640,11 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
 
       <CompanySection showToast={showToast} stores={stores} />
 
-      <PosSettingsSection showToast={showToast} />
+      {posModeIncluded && <PosSettingsSection showToast={showToast} />}
 
       <SecuritySection showToast={showToast} />
 
-      {isSuperAdmin && <RegisterSection showToast={showToast} />}
+      {isSuperAdmin && posModeIncluded && <RegisterSection showToast={showToast} />}
 
       {isSuperAdmin && <LicenseSection showToast={showToast} />}
 
@@ -679,7 +674,6 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
         </div>
       )}
 
-      {upgradeFeature && <UpgradeModal featureKey={upgradeFeature} onClose={() => setUpgradeFeature(null)} />}
       <ConfirmModal {...confirmProps} />
     </div>
   );

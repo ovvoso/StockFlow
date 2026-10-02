@@ -1,7 +1,7 @@
 module.exports = function register(ipcMain, db, log, getLicenseStatus) {
   ipcMain.handle('setup:needsSetup', () => db.needsSetup());
-  ipcMain.handle('setup:createSuperAdmin', (_e, u, p) => {
-    const r = db.createSuperAdmin(u, p);
+  ipcMain.handle('setup:createSuperAdmin', (_e, u, p, email) => {
+    const r = db.createSuperAdmin(u, p, email);
     if (r.success) log('create', 'auth', `Super Admin "${u}" créé (setup initial)`, r.id, u);
     return r;
   });

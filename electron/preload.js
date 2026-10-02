@@ -61,9 +61,13 @@ contextBridge.exposeInMainWorld('api', {
     removeLogo:      () => ipcRenderer.invoke('company:removeLogo'),
     resetForTesting: () => ipcRenderer.invoke('company:resetForTesting'),
   },
+  recovery: {
+    start:  (identifier) => ipcRenderer.invoke('recovery:start', identifier),
+    finish: (code, password) => ipcRenderer.invoke('recovery:finish', code, password),
+  },
   setup: {
     needsSetup: () => ipcRenderer.invoke('setup:needsSetup'),
-    createSuperAdmin: (u, p) => ipcRenderer.invoke('setup:createSuperAdmin', u, p),
+    createSuperAdmin: (u, p, email) => ipcRenderer.invoke('setup:createSuperAdmin', u, p, email),
   },
   auth: {
     login: (u, p) => ipcRenderer.invoke('auth:login', u, p),
@@ -73,6 +77,10 @@ contextBridge.exposeInMainWorld('api', {
     toggleActive: (id) => ipcRenderer.invoke('auth:toggleActive', id),
     changePassword: (id, p) => ipcRenderer.invoke('auth:changePassword', id, p),
     verifyPassword: (u, p) => ipcRenderer.invoke('auth:verifyPassword', u, p),
+    getEmail: (id) => ipcRenderer.invoke('auth:getEmail', id),
+    setEmail: (id, email) => ipcRenderer.invoke('auth:setEmail', id, email),
+    verifyEmailStart: (id) => ipcRenderer.invoke('auth:verifyEmailStart', id),
+    verifyEmailFinish: (id, code) => ipcRenderer.invoke('auth:verifyEmailFinish', id, code),
   },
   products: {
     getAll: () => ipcRenderer.invoke('products:getAll'),
@@ -81,6 +89,17 @@ contextBridge.exposeInMainWorld('api', {
     update: (id, d) => ipcRenderer.invoke('products:update', id, d),
     delete: (id) => ipcRenderer.invoke('products:delete', id),
     getByBarcode: (bc) => ipcRenderer.invoke('products:getByBarcode', bc),
+    getChanges: (since) => ipcRenderer.invoke('products:getChanges', since),
+  },
+  inventory: {
+    getOpen:    () => ipcRenderer.invoke('inventory:getOpen'),
+    get:        (id) => ipcRenderer.invoke('inventory:get', id),
+    list:       () => ipcRenderer.invoke('inventory:list'),
+    start:      (userId) => ipcRenderer.invoke('inventory:start', userId),
+    count:      (id, productId, opts) => ipcRenderer.invoke('inventory:count', id, productId, opts),
+    removeLine: (id, productId) => ipcRenderer.invoke('inventory:removeLine', id, productId),
+    validate:   (id, userId) => ipcRenderer.invoke('inventory:validate', id, userId),
+    cancel:     (id, userId) => ipcRenderer.invoke('inventory:cancel', id, userId),
   },
   categories: {
     getAll: () => ipcRenderer.invoke('categories:getAll'),
