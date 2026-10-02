@@ -1,5 +1,19 @@
 # Historique des versions — StockFlow
 
+## 3.2.0 — 2026-10-02
+
+### Nouveautés
+
+- Inventaire physique par scan (licence Pro)
+- Mot de passe du Super Admin oublié, réinitialisé par code e-mail
+- Performance, catalogue différentiel des caisses et archivage du journal
+- Interface aux couleurs du logo et icônes dessinées
+- Redistribution des licences, Mode Caisse en Pro et Argent en caisse en Entreprise
+
+### Corrections
+
+- Scan dans Ventes et Achats, fenêtres Espèces et Clôture élargies
+
 ## 3.1.1 — 2026-10-01
 
 ### Corrections
