@@ -1,6 +1,6 @@
 {
   "name": "stockflow",
-  "version": "3.3.1",
+  "version": "3.4.0",
   "description": "StockFlow — Gestion de stock professionnelle pour PME",
   "main": "electron/main.js",
   "author": "StockFlow",

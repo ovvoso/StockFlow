@@ -1,5 +1,11 @@
 # Historique des versions — StockFlow
 
+## 3.4.0 — 2026-10-02
+
+### Nouveautés
+
+- Caisses autonomes même si le Poste principal est éteint
+
 ## 3.3.1 — 2026-10-02
 
 ### Corrections
