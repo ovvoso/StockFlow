@@ -12,10 +12,9 @@ Référence de ce que débloque chaque type de licence. Vocabulaire : voir [CONT
 
 | Fonctionnalité |
 |---|
-| Mode Caisse : rendu de monnaie, ticket imprimé ou PDF |
-| Sessions de caisse : ouverture (fond de caisse), moyens de paiement, entrées / sorties d'espèces, clôture à l'aveugle, ticket Z |
+| Ventes (écran Ventes) : scan, remise, ticket imprimé ou PDF |
 | Produits, catégories, codes-barres, étiquettes code-barres (PDF) |
-| Ventes, achats, retours et avoirs |
+| Achats, retours et avoirs |
 | Clients, fournisseurs |
 | Dashboard, alertes de stock faible |
 | TVA |
@@ -28,6 +27,7 @@ Référence de ce que débloque chaque type de licence. Vocabulaire : voir [CONT
 
 | Clé | Fonctionnalité | Standard | Pro | Entreprise |
 |---|---|:-:|:-:|:-:|
+| `posMode` | Mode Caisse : encaissement plein écran, moyens de paiement | — | ✅ | ✅ |
 | `reports` | Rapports (jour, mois, année) | — | ✅ | ✅ |
 | `exports` | Exports CSV, Excel et PDF | — | ✅ | ✅ |
 | `promotions` | Promotions | — | ✅ | ✅ |
@@ -35,8 +35,11 @@ Référence de ce que débloque chaque type de licence. Vocabulaire : voir [CONT
 | `driveBackup` | Sauvegarde Google Drive | — | ✅ | ✅ |
 | `multiStore` | Multi-boutiques | — | — | ✅ |
 | `linkedRegisters` | Caisses reliées à un Poste principal | — | — | ✅ |
+| `cashSessions` | Argent en caisse : fond de caisse, espèces, clôture, ticket Z | — | — | ✅ |
 
-Les Rapports incluent l'historique des clôtures et l'analyse des écarts de caisse (Rapports › Clôtures).
+Argent en caisse comprend aussi l'onglet Rapports › Clôtures (écarts de caisse) et ses réglages (seuil d'alerte).
+
+Le Mode Caisse est un écran : ses ventes passent par le même moteur que l'écran Ventes, inclus partout. Le moteur contrôle en revanche tout ce qui touche à l'Argent en caisse.
 
 Le nombre maximal de Caisses reliées est inscrit dans la licence Entreprise (champ signé, saisi dans License Manager). Une licence qui n'en porte pas en autorise 2.
 
@@ -57,6 +60,6 @@ Aucune limite sur les produits ni sur les ventes : bloquer une vente bloquerait 
 
 ## Règles de comportement
 
-- **Fonctionnalité non incluse** : visible avec un badge du niveau requis pour le Super Admin et les Admins ; un clic explique qu'elle est disponible avec ce niveau et invite à contacter OVOSO TECH. Les Utilisateurs (caisse) ne la voient pas.
+- **Fonctionnalité non incluse** : masquée partout (menu, Paramètres, onglets), pour que chaque licence ne montre que ce qui sert. Le Super Admin retrouve la liste de ce que débloque chaque niveau dans Paramètres › Licence.
 - **Passage à une licence inférieure** : les données sont conservées mais inactives (promotions non appliquées en caisse, boutiques secondaires non sélectionnables, journal non consultable mais toujours enregistré). Tout revient au retour au niveau supérieur ; rien n'est supprimé.
 - **Contrôle côté moteur** : une fonctionnalité non incluse est refusée par le moteur lui-même, pas seulement masquée dans l'interface (voir `electron/license/ipcGuard.js`).

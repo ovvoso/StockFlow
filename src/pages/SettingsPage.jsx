@@ -8,7 +8,6 @@ import SecuritySection from '../components/SecuritySection';
 import RegisterSection from '../components/RegisterSection';
 import PosSettingsSection from '../components/PosSettingsSection';
 import { useFeature } from '../context/LicenseContext';
-import UpgradeModal, { TierBadge } from '../components/license/UpgradeModal';
 import { money, currencySymbol } from '../utils/money';
 
 export default function SettingsPage({ showToast, stores, reloadStores }) {
@@ -27,7 +26,7 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
   // ── Licence : fonctionnalités réservées ─────────────────────
   const driveIncluded = useFeature('driveBackup');
   const multiStoreIncluded = useFeature('multiStore');
-  const [upgradeFeature, setUpgradeFeature] = useState(null);
+  const posModeIncluded = useFeature('posMode');
 
   // ── Google Drive ─────────────────────────────────────────────
   const [drive, setDrive]           = useState({ connected: false, email: null, lastUpload: null, lastUploadStatus: 'success', autoBackup: '0', autoBackupFreq: 'daily' });
@@ -227,6 +226,8 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
         </div>
       </div>
 
+      {/* ══════ GOOGLE DRIVE (licence Pro) ══════ */}
+      {driveIncluded && (<>
       {/* ══════ GOOGLE DRIVE ══════ */}
       <div className="settings-section">
         <h2 className="settings-section__title">Google Drive</h2>
@@ -235,13 +236,6 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
         </p>
       </div>
 
-      {!driveIncluded ? (
-        <div className="card locked-card">
-          <TierBadge featureKey="driveBackup" />
-          <p>La sauvegarde automatique de vos données sur Google Drive est incluse dans la licence Pro.</p>
-          <button type="button" className="btn btn--ghost" onClick={() => setUpgradeFeature('driveBackup')}>En savoir plus</button>
-        </div>
-      ) : (
       <div className="drive-card card">
 
         {/* ── Statut + actions principales ── */}
@@ -379,7 +373,7 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
 
         </>)}
       </div>
-      )}
+      </>)}
 
       {/* ══════ SAUVEGARDE / RESTAURATION ══════ */}
       <div className="settings-section">
@@ -571,9 +565,9 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
           </div>
         ) : !addingStore ? (
           <div style={{ padding: '12px 20px' }}>
-            <button className="btn btn--ghost" onClick={() => (multiStoreIncluded ? setAddingStore(true) : setUpgradeFeature('multiStore'))}>
-              + Ajouter une boutique {!multiStoreIncluded && <TierBadge featureKey="multiStore" />}
-            </button>
+            {multiStoreIncluded && (
+              <button className="btn btn--ghost" onClick={() => setAddingStore(true)}>+ Ajouter une boutique</button>
+            )}
           </div>
         ) : (
           <div className="store-add-form">
@@ -645,11 +639,11 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
 
       <CompanySection showToast={showToast} stores={stores} />
 
-      <PosSettingsSection showToast={showToast} />
+      {posModeIncluded && <PosSettingsSection showToast={showToast} />}
 
       <SecuritySection showToast={showToast} />
 
-      {isSuperAdmin && <RegisterSection showToast={showToast} />}
+      {isSuperAdmin && posModeIncluded && <RegisterSection showToast={showToast} />}
 
       {isSuperAdmin && <LicenseSection showToast={showToast} />}
 
@@ -679,7 +673,6 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
         </div>
       )}
 
-      {upgradeFeature && <UpgradeModal featureKey={upgradeFeature} onClose={() => setUpgradeFeature(null)} />}
       <ConfirmModal {...confirmProps} />
     </div>
   );

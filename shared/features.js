@@ -6,6 +6,7 @@
 // tout ce qui n'est pas listé est inclus dans toutes les licences.
 
 const FEATURES = {
+  posMode:     { label: 'Mode Caisse : encaissement plein écran, moyens de paiement', minTier: 'pro' },
   reports:     { label: 'Rapports (jour, mois, année)',            minTier: 'pro' },
   exports:     { label: 'Exports CSV, Excel et PDF',               minTier: 'pro' },
   promotions:  { label: 'Promotions',                              minTier: 'pro' },
@@ -13,6 +14,7 @@ const FEATURES = {
   driveBackup: { label: 'Sauvegarde Google Drive',                 minTier: 'pro' },
   multiStore:  { label: 'Multi-boutiques',                         minTier: 'entreprise' },
   linkedRegisters: { label: 'Caisses reliées à un Poste principal', minTier: 'entreprise' },
+  cashSessions: { label: 'Argent en caisse : fond de caisse, espèces, clôture, ticket Z', minTier: 'entreprise' },
 };
 
 const TIERS = ['standard', 'pro', 'entreprise'];

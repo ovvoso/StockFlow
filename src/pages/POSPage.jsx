@@ -6,6 +6,7 @@ import { LockIcon } from '../components/Sidebar';
 import { formatTicket } from '../../shared/ticket';
 import { useDataRefresh } from '../context/DataRefreshContext';
 import { useStation } from '../context/StationContext';
+import { useFeature } from '../context/LicenseContext';
 import { OpeningDialog, ClosingDialog, MovementDialog } from '../components/cash/CashDialogs';
 import useBarcodeScanner from '../hooks/useBarcodeScanner';
 import { normalizeBarcode } from '../../shared/barcode';
@@ -14,6 +15,8 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
   const { user, isAdmin } = useAuth();
   // Session de caisse (ouverture, clôture) et moyen de paiement.
   const [cashSession, setCashSession] = useState(null);
+  // Argent en caisse (fond, espèces, clôture) : licence Entreprise uniquement.
+  const cashSessions = useFeature('cashSessions');
   const [lastFloat, setLastFloat] = useState(0);
   const [cashDialog, setCashDialog] = useState(null); // 'open' | 'close' | 'movement'
   const [paymentMethod, setPaymentMethod] = useState('cash');
@@ -202,11 +205,11 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
 
   // ── Session de caisse ───────────────────────────────────────
   const loadCash = useCallback(async () => {
-    if (!user?.id) return;
+    if (!user?.id || !cashSessions) return;
     const s = await window.api.cash.status(user.id);
     setCashSession(s.session);
     setLastFloat(s.lastFloat);
-  }, [user?.id]);
+  }, [user?.id, cashSessions]);
   useEffect(() => { loadCash(); }, [loadCash]);
   // Caisse ouverte pendant un encaissement : la vente se poursuit sans nouveau clic.
   useEffect(() => {
@@ -217,7 +220,7 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
   async function handlePayment() {
     if (cart.length === 0 || processing) return;
     // Pas de vente sans ouverture : fond de caisse demandé à la première vente du service.
-    if (!cashSession) { setPayAfterOpen(true); setCashDialog('open'); return; }
+    if (cashSessions && !cashSession) { setPayAfterOpen(true); setCashDialog('open'); return; }
     setProcessing(true);
 
     const r = await window.api.sales.create({
@@ -227,7 +230,7 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
       store_id: storeId || null,
       payment_method: paymentMethod,
       payment_ref: paymentRef,
-      require_session: true,
+      require_session: cashSessions,
     });
     if (r.code === 'SESSION_REQUIRED') { setProcessing(false); setCashSession(null); setPayAfterOpen(true); setCashDialog('open'); return; }
 
@@ -332,17 +335,19 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
             onKeyDown={handleBarcodeScan}
           />
         </div>
-        <div className="pos-cash">
-          <span className={`pos-cash__state ${cashSession ? 'pos-cash__state--open' : ''}`}>
-            {cashSession ? 'Caisse ouverte' : 'Caisse fermée'}
-          </span>
-          {isAdmin && (
-            <button type="button" className="pos-btn pos-btn--sm pos-btn--ghost" onClick={() => setCashDialog('movement')} title="Entrée / sortie d'espèces">± Espèces</button>
-          )}
-          {cashSession && (
-            <button type="button" className="pos-btn pos-btn--sm pos-btn--ghost" onClick={() => setCashDialog('close')}>Clôturer</button>
-          )}
-        </div>
+        {cashSessions && (
+          <div className="pos-cash">
+            <span className={`pos-cash__state ${cashSession ? 'pos-cash__state--open' : ''}`}>
+              {cashSession ? 'Caisse ouverte' : 'Caisse fermée'}
+            </span>
+            {isAdmin && (
+              <button type="button" className="pos-btn pos-btn--sm pos-btn--ghost" onClick={() => setCashDialog('movement')} title="Entrée / sortie d'espèces">± Espèces</button>
+            )}
+            {cashSession && (
+              <button type="button" className="pos-btn pos-btn--sm pos-btn--ghost" onClick={() => setCashDialog('close')}>Clôturer</button>
+            )}
+          </div>
+        )}
         <div className="pos-header__right">
           <span className="pos-header__user">{user?.username}</span>
           <span className="pos-header__shortcuts">F2 Scanner · F4 Payer · F10 Quitter</span>

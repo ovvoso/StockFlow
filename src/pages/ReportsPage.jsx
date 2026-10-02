@@ -6,7 +6,9 @@ import {
 import { money, currencySymbol } from '../utils/money';
 import { useDataRefresh } from '../context/DataRefreshContext';
 import ClosingsReport from './ClosingsReport';
+import { useFeature } from '../context/LicenseContext';
 
+// Clôtures : Argent en caisse, licence Entreprise.
 const TABS = ['Journalier', 'Mensuel', 'Annuel', 'Clôtures'];
 const MONTHS_SHORT = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Jun', 'Jul', 'Aoû', 'Sep', 'Oct', 'Nov', 'Déc'];
 const MONTHS_FULL  = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
@@ -41,6 +43,8 @@ function CustomTooltip({ active, payload, label }) {
 
 export default function ReportsPage({ showToast }) {
   const [tab, setTab] = useState(0);
+  const cashSessions = useFeature('cashSessions');
+  const tabs = cashSessions ? TABS : TABS.slice(0, 3);
   const [loading, setLoading] = useState(false);
 
   const today = new Date();
@@ -109,13 +113,13 @@ export default function ReportsPage({ showToast }) {
       <div className="page__header">
         <div>
           <h1 className="page__title">Rapports de ventes</h1>
-          <p className="page__sub">Ventes et clôtures de caisse</p>
+          <p className="page__sub">{cashSessions ? 'Ventes et clôtures de caisse' : 'Ventes'}</p>
         </div>
       </div>
 
       {/* ── Onglets ── */}
       <div className="rpt-tabs">
-        {TABS.map((t, i) => (
+        {tabs.map((t, i) => (
           <button
             key={i}
             className={`rpt-tab ${tab === i ? 'rpt-tab--active' : ''}`}
@@ -516,7 +520,7 @@ export default function ReportsPage({ showToast }) {
       )}
 
       {/* ═══ CLÔTURES ═══ */}
-      {tab === 3 && <ClosingsReport />}
+      {tab === 3 && cashSessions && <ClosingsReport />}
     </div>
   );
 }

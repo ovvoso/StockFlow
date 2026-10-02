@@ -121,3 +121,15 @@ test('Entreprise → Pro : une vente visant une boutique secondaire va à la bou
   ent.guarded.handle('sales:create', (_e, d) => d.store_id);
   assert.equal(await ent.call('sales:create', { store_id: 2, items: [] }), 2);
 });
+
+test('Pro : Mode Caisse sans Argent en caisse ; Entreprise : clôture accessible', async () => {
+  const pro = setup(licensed('pro'));
+  pro.guarded.handle('cash:status', () => ({ session: { id: 1 } }));
+  pro.guarded.handle('cash:close', () => ({ success: true }));
+  assert.deepEqual(await pro.call('cash:status', 1), { session: null, lastFloat: 0, unavailable: true });
+  await assert.rejects(pro.call('cash:close', {}), /FEATURE_REQUIRED:cashSessions/);
+
+  const ent = setup(licensed('entreprise'));
+  ent.guarded.handle('cash:close', () => ({ success: true }));
+  assert.deepEqual(await ent.call('cash:close', {}), { success: true });
+});

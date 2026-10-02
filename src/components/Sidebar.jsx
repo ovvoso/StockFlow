@@ -3,12 +3,13 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import NotificationPanel from './NotificationPanel';
 import AppLogo from './AppLogo';
-import { useLicense } from '../context/LicenseContext';
-import UpgradeModal, { TierBadge } from './license/UpgradeModal';
+import { useIncludes } from '../context/LicenseContext';
 import { useDataRefresh } from '../context/DataRefreshContext';
 
-const NAV = [
-  { id: 'pos',        label: 'Mode Caisse',     icon: '▣', min: 'user', accent: true },
+// `feature` : fonctionnalité réservée (shared/features.js) ; l'entrée est masquée
+// pour les licences qui ne l'incluent pas.
+export const NAV = [
+  { id: 'pos',        label: 'Mode Caisse',     icon: '▣', min: 'user', accent: true, feature: 'posMode' },
   { id: 'dashboard',  label: 'Dashboard',       icon: '⬡', min: 'user' },
   { id: 'products',   label: 'Produits',        icon: '⬢', min: 'user' },
   { id: 'sales',      label: 'Ventes',          icon: '◇', min: 'user' },
@@ -40,11 +41,9 @@ export default function Sidebar({ currentPage, onNavigate, stores, currentStoreI
   const { user, logout, isSuperAdmin, isAdmin } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const level = ROLE_LEVEL[user?.role] || 0;
-  const items = NAV.filter(n => level >= ROLE_LEVEL[n.min]);
-  // Fonctionnalités non incluses : visibles avec leur badge (entrées réservées aux Admins).
-  const { status: licenseStatus } = useLicense();
-  const isIncluded = (n) => !n.feature || licenseStatus?.license?.features?.[n.feature] === true;
-  const [upgradeFeature, setUpgradeFeature] = useState(null);
+  // Fonctionnalités non incluses dans la licence : masquées (docs/licences-fonctionnalites.md).
+  const includes = useIncludes();
+  const items = NAV.filter(n => level >= ROLE_LEVEL[n.min] && includes(n.feature));
 
   const roleBadge = isSuperAdmin ? 'Super Admin' : isAdmin ? 'Admin' : 'Utilisateur';
   const roleClass = isSuperAdmin ? 'role--super' : isAdmin ? 'role--admin' : 'role--user';
@@ -108,26 +107,15 @@ export default function Sidebar({ currentPage, onNavigate, stores, currentStoreI
       )}
 
       <nav className="sidebar__nav">
-        {items.map(n => {
-          const included = isIncluded(n);
-          return (
-            <button key={n.id}
-              className={`sidebar__link ${currentPage === n.id ? 'sidebar__link--active' : ''} ${n.accent ? 'sidebar__link--pos' : ''} ${included ? '' : 'sidebar__link--locked'}`}
-              onClick={() => (included ? onNavigate(n.id) : setUpgradeFeature(n.feature))}>
-              <span className="sidebar__link-icon">{n.icon}</span>
-              <span>{n.label}</span>
-              {!included && <TierBadge featureKey={n.feature} />}
-            </button>
-          );
-        })}
+        {items.map(n => (
+          <button key={n.id}
+            className={`sidebar__link ${currentPage === n.id ? 'sidebar__link--active' : ''} ${n.accent ? 'sidebar__link--pos' : ''}`}
+            onClick={() => onNavigate(n.id)}>
+            <span className="sidebar__link-icon">{n.icon}</span>
+            <span>{n.label}</span>
+          </button>
+        ))}
       </nav>
-      {upgradeFeature && (
-        <UpgradeModal
-          featureKey={upgradeFeature}
-          onClose={() => setUpgradeFeature(null)}
-          onOpenLicense={isSuperAdmin ? onOpenLicense : null}
-        />
-      )}
 
       <div className="sidebar__footer">
         <button className="sidebar__theme-btn" onClick={toggleTheme}>

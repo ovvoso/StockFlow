@@ -36,7 +36,14 @@ const RESERVED = {
   'activity:getLog':      { feature: 'activityLog' },
   'activity:getStats':    { feature: 'activityLog' },
   'activity:clear':       { feature: 'activityLog' },
-  'cash:listSessions':    { feature: 'reports' },
+  // Argent en caisse (Entreprise). Le Mode Caisse demande l'état de la session à
+  // l'ouverture : réponse neutre, sans session, pour les autres licences.
+  'cash:status':          { feature: 'cashSessions', fallback: () => ({ session: null, lastFloat: 0, unavailable: true }) },
+  'cash:open':            { feature: 'cashSessions' },
+  'cash:movement':        { feature: 'cashSessions' },
+  'cash:close':           { feature: 'cashSessions' },
+  'cash:listSessions':    { feature: 'cashSessions' },
+  'receipt:printZ':       { feature: 'cashSessions' },
   'drive:status':         { feature: 'driveBackup', fallback: () => ({ connected: false, unavailable: true }) },
   'drive:connect':        { feature: 'driveBackup' },
   'drive:disconnect':     { feature: 'driveBackup' },

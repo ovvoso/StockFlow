@@ -1014,3 +1014,12 @@
 .update-card__error { color: var(--danger) !important; }
 @keyframes updSpin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .update-card__icon { animation: none; } }
+
+/* Paramètres › Licence : fonctionnalités incluses ou non */
+.lic-features__title { margin: 20px 0 8px; font-size: 13px; font-weight: 600; color: var(--text-2); }
+.lic-features { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 6px; }
+.lic-features__item { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text-1); }
+.lic-features__item--off { color: var(--text-3); }
+.lic-features__mark { width: 16px; text-align: center; color: var(--success); font-weight: 700; }
+.lic-features__item--off .lic-features__mark { color: var(--text-3); }
+.lic-features__tier { margin-left: auto; font-size: 11px; padding: 2px 8px; border-radius: 10px; background: var(--accent-bg); color: var(--accent); }

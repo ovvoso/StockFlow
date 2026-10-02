@@ -80,6 +80,11 @@ async function startLocalEngine(station) {
     userDataDir: app.getPath('userData'),
     getSetting: (k) => db.getSetting(k),
     setSetting: (k, v) => db.setSetting(k, v),
+    // Tests de chaque niveau de licence en développement : clé publique de test
+    // (fichier PEM). Ignorée par l'exe installé, qui n'accepte que la clé OVOSO.
+    publicKey: isDev && process.env.STOCKFLOW_TEST_LICENSE_KEY
+      ? require('fs').readFileSync(process.env.STOCKFLOW_TEST_LICENSE_KEY, 'utf8')
+      : undefined,
   });
   // Tous les canaux métier passent par ce garde : sans licence valide, ils refusent.
   // Temps réel : chaque modification réussie (sur ce poste ou une Caisse reliée)

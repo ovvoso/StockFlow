@@ -6,6 +6,7 @@ import {
 import StatCard from '../components/StatCard';
 import { money, currencySymbol } from '../utils/money';
 import { useDataRefresh } from '../context/DataRefreshContext';
+import { useFeature } from '../context/LicenseContext';
 
 // Palette de secours pour les catégories sans couleur définie
 const CHART_PALETTE = [
@@ -27,6 +28,7 @@ function fmtDayLong(day) {
 
 export default function DashboardPage({ showToast, storeId, stores }) {
   const [d, setD] = useState(null);
+  const promotions = useFeature('promotions');
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
@@ -97,7 +99,7 @@ export default function DashboardPage({ showToast, storeId, stores }) {
         {d.totalReturns > 0 && (
           <StatCard icon="↩" label="Retours" value={f(d.totalReturns)} subtitle={`${money(d.totalReturnsCost)} avoirs`} />
         )}
-        {d.activePromotions > 0 && (
+        {promotions && d.activePromotions > 0 && (
           <StatCard icon="★" label="Promotions" value={f(d.activePromotions)} subtitle="actives" />
         )}
       </div>

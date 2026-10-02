@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import Switch from './Switch';
 import { useStation } from '../context/StationContext';
+import { useFeature } from '../context/LicenseContext';
 
 // Paramètres › Mode Caisse : choix qui changent la façon d'encaisser.
 const DEFAULTS = { pos_ask_client: '1', register_ask_client: '0', sell_beyond_stock: '1' };
 
 export default function PosSettingsSection({ showToast }) {
   const { role } = useStation();
+  const cashSessions = useFeature('cashSessions');
   const [values, setValues] = useState(null);
   const [threshold, setThreshold] = useState('');
   useEffect(() => { window.api.settings.get('cash_diff_threshold').then((v) => setThreshold(v || '1000')); }, []);
@@ -57,16 +59,18 @@ export default function PosSettingsSection({ showToast }) {
           checked={values.sell_beyond_stock}
           onChange={(on) => set('sell_beyond_stock', on)}
         />
-        <label className="switch-row">
-          <span className="switch-row__text">
-            <span className="switch-row__label">Alerte d'écart de caisse à partir de</span>
-            <span className="switch-row__hint">À la clôture, le gérant est prévenu si l'écart dépasse ce montant.</span>
-          </span>
-          <input
-            type="number" min="0" className="threshold-input" value={threshold}
-            onChange={(e) => setThreshold(e.target.value)} onBlur={saveThreshold}
-          />
-        </label>
+        {cashSessions && (
+          <label className="switch-row">
+            <span className="switch-row__text">
+              <span className="switch-row__label">Alerte d'écart de caisse à partir de</span>
+              <span className="switch-row__hint">À la clôture, le gérant est prévenu si l'écart dépasse ce montant.</span>
+            </span>
+            <input
+              type="number" min="0" className="threshold-input" value={threshold}
+              onChange={(e) => setThreshold(e.target.value)} onBlur={saveThreshold}
+            />
+          </label>
+        )}
       </div>
     </>
   );
