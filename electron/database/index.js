@@ -388,6 +388,18 @@ function migrate() {
     db.run('ALTER TABLE sales ADD COLUMN client_uid TEXT DEFAULT NULL');
   db.run('CREATE UNIQUE INDEX IF NOT EXISTS idx_sales_client_uid ON sales(client_uid) WHERE client_uid IS NOT NULL');
 
+  // Opérations de caisse faites hors ligne (ouverture, mouvement, clôture) : même
+  // principe que les ventes, un identifiant unique évite tout doublon.
+  if (!hasCol('cash_sessions', 'open_uid'))
+    db.run('ALTER TABLE cash_sessions ADD COLUMN open_uid TEXT DEFAULT NULL');
+  if (!hasCol('cash_sessions', 'close_uid'))
+    db.run('ALTER TABLE cash_sessions ADD COLUMN close_uid TEXT DEFAULT NULL');
+  if (!hasCol('cash_movements', 'client_uid'))
+    db.run('ALTER TABLE cash_movements ADD COLUMN client_uid TEXT DEFAULT NULL');
+  db.run('CREATE UNIQUE INDEX IF NOT EXISTS idx_cash_sessions_open_uid ON cash_sessions(open_uid) WHERE open_uid IS NOT NULL');
+  db.run('CREATE UNIQUE INDEX IF NOT EXISTS idx_cash_sessions_close_uid ON cash_sessions(close_uid) WHERE close_uid IS NOT NULL');
+  db.run('CREATE UNIQUE INDEX IF NOT EXISTS idx_cash_movements_uid ON cash_movements(client_uid) WHERE client_uid IS NOT NULL');
+
   // Adresse e-mail du Super Admin : réinitialisation de son mot de passe oublié.
   if (!hasCol('users', 'email'))
     db.run('ALTER TABLE users ADD COLUMN email TEXT DEFAULT NULL');

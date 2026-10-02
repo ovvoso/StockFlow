@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { FileText, Printer, ShoppingCart } from 'lucide-react';
+import { FileText, Printer, ShoppingCart, Wifi, WifiOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import AppLogo from '../components/AppLogo';
 import { money, currencySymbol } from '../utils/money';
@@ -16,7 +16,7 @@ import { normalizeBarcode } from '../../shared/barcode';
 // Au-delà, la grille ralentirait l'écran : on scanne ou on recherche.
 const GRID_LIMIT = 120;
 
-export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel = 'Quitter la caisse (F10)' }) {
+export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel = 'Quitter la caisse (F10)', link = null }) {
   const { user, isAdmin } = useAuth();
   // Session de caisse (ouverture, clôture) et moyen de paiement.
   const [cashSession, setCashSession] = useState(null);
@@ -60,12 +60,11 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
     const first = productSeq.current === -1;
     productSeq.current = seq;
     if (first) return rows;
+    // Produits modifiés (vendus, réapprovisionnés…) remontés en tête, comme au premier chargement.
     setProducts((cur) => {
-      const changed = new Map(rows.map((r) => [r.id, r]));
+      const changed = new Set(rows.map((r) => r.id));
       const alive = new Set(ids);
-      const kept = cur.filter((p) => alive.has(p.id)).map((p) => changed.get(p.id) || p);
-      const known = new Set(kept.map((p) => p.id));
-      return [...rows.filter((r) => !known.has(r.id)), ...kept];
+      return [...rows, ...cur.filter((p) => alive.has(p.id) && !changed.has(p.id))];
     });
     return undefined;
   }, []);
@@ -381,7 +380,17 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
           </div>
         )}
         <div className="pos-header__right">
+          <div className="pos-header__who">
+          {link && (
+            <span className={`pos-link ${link.online ? 'pos-link--on' : 'pos-link--off'}`}
+              title={link.online ? 'Relié au Poste principal' : 'Poste principal injoignable : ventes gardées sur cette caisse'}>
+              {link.online ? <Wifi size={14} aria-hidden="true" /> : <WifiOff size={14} aria-hidden="true" />}
+              {link.online ? 'En ligne' : 'Hors ligne'}
+              {link.pending > 0 && <span className="pos-link__pending">{link.pending} en attente</span>}
+            </span>
+          )}
           <span className="pos-header__user">{user?.username}</span>
+          </div>
           <span className="pos-header__shortcuts">F2 Scanner · F4 Payer · F10 Quitter</span>
         </div>
       </div>

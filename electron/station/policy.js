@@ -30,6 +30,9 @@ const REGISTER_CHANNELS = new Set([
   'cash:open',
   'cash:movement',
   'cash:close',
+  'cash:openOffline',
+  'cash:movementOffline',
+  'cash:closeOffline',
 ]);
 
 // Réglages lisibles par une caisse. Jamais : jetons Google Drive, réglages de licence…

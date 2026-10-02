@@ -896,3 +896,10 @@
 .inv-gap--neg { color: var(--danger); }
 .inv-gap--pos { color: var(--success); }
 .empty-row { text-align: center; color: var(--text-3); padding: 28px !important; }
+
+/* Caisse reliée : état de la liaison avec le Poste principal */
+.pos-header__who { display: flex; align-items: center; gap: 10px; }
+.pos-link { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 99px; font-size: 11px; font-weight: 600; }
+.pos-link--on { background: var(--success-bg); color: var(--success); }
+.pos-link--off { background: var(--warning-bg); color: var(--warning); }
+.pos-link__pending { margin-left: 4px; padding-left: 6px; border-left: 1px solid currentColor; }

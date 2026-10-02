@@ -2,9 +2,11 @@
  * Caisse reliée hors ligne (docs/adr/0003, révision « hors ligne »).
  *
  * En ligne, chaque réponse utile du Poste principal est gardée dans une copie locale
- * (catalogue, réglages, caissiers déjà connectés sur ce poste…). Quand le Poste
- * principal est injoignable, la caisse répond à partir de cette copie, enregistre ses
- * ventes dans une file d'attente, puis les envoie dès le retour de la connexion.
+ * (catalogue, réglages, caissiers déjà connectés sur ce poste, session de caisse…).
+ * Quand le Poste principal est injoignable — éteint, application fermée, réseau coupé —
+ * la caisse répond à partir de cette copie et enregistre ses opérations (ouverture,
+ * ventes, mouvements d'espèces, clôture) dans une file d'attente, envoyée dans l'ordre
+ * dès le retour de la connexion.
  *
  * Deux caisses peuvent alors vendre le même dernier article : le Poste principal
  * accepte quand même la vente (elle a eu lieu) et signale un stock incohérent.
@@ -21,9 +23,14 @@ const CACHED = new Set([
   'categories:getAll', 'clients:getAll', 'stores:getAll', 'stores:getDefault', 'promotions:getActive',
   'station:dataVersion',
 ]);
-const KEYED = new Set(['settings:get', 'cash:status']);
+const KEYED = new Set(['settings:get']);
+
+// Opérations mises en file hors ligne, et le canal qui les rejoue sur le Poste principal.
+const REPLAY = { sale: 'sales:createOffline', open: 'cash:openOffline', movement: 'cash:movementOffline', close: 'cash:closeOffline' };
+const METHODS = ['cash', 'mobile', 'card'];
 
 const nowSql = (d = new Date()) => d.toISOString().slice(0, 19).replace('T', ' ');
+const emptyByMethod = () => Object.fromEntries(METHODS.map((m) => [m, { count: 0, total: 0 }]));
 
 function createOfflineStore(dir) {
   fs.mkdirSync(dir, { recursive: true });
@@ -37,11 +44,50 @@ function createOfflineStore(dir) {
     fs.renameSync(tmp, file(name)); // jamais de fichier à moitié écrit
   };
 
-  let cache = read('cache.json', { responses: {}, products: [], productSeq: -1, users: {}, lastTicketSeq: 0 });
-  let outbox = read('outbox.json', []);
+  const cache = {
+    responses: {}, products: [], productSeq: -1, users: {}, lastTicketSeq: 0, sessions: {}, lastFloat: 0,
+    dirty: [], offlineVersion: 0,
+    ...read('cache.json', {}),
+  };
+  let outbox = read('outbox.json', []).map((e) => ({ kind: 'sale', ...e }));
   const saveCache = () => write('cache.json', cache);
   const saveOutbox = () => write('outbox.json', outbox);
   const key = (channel, args) => (KEYED.has(channel) ? `${channel}|${JSON.stringify(args[0] ?? null)}` : channel);
+  const userById = (id) => Object.values(cache.users).map((u) => u.user).find((u) => u.id === id) || null;
+
+  function enqueue(kind, payload) {
+    const uid = crypto.randomUUID();
+    const entry = { kind, uid, payload: { ...payload, uid } };
+    outbox.push(entry);
+    saveOutbox();
+    cache.offlineVersion += 1; // les écrans se rafraîchissent comme après une opération en ligne
+    return entry;
+  }
+
+  // ── Session de caisse suivie localement (pour vendre et clôturer hors ligne) ──
+  // complete : la session a été ouverte sur ce poste depuis cette version, donc toutes
+  // ses ventes sont connues ici et le ticket Z peut être calculé localement.
+  function trackSession(userId, session, complete) {
+    const cur = cache.sessions[userId];
+    if (cur && cur.id === session.id) return;
+    cache.sessions[userId] = {
+      id: session.id, opening_float: Number(session.opening_float) || 0, opened_at: session.opened_at,
+      byMethod: emptyByMethod(), cashIn: 0, cashOut: 0, complete,
+    };
+  }
+  function addSale(userId, method, total) {
+    const s = cache.sessions[userId];
+    if (!s) return;
+    const m = METHODS.includes(method) ? method : 'cash';
+    s.byMethod[m].count += 1;
+    s.byMethod[m].total += total;
+  }
+  function addMovement(userId, cashierId, type, amount) {
+    const s = cache.sessions[cashierId || userId] || Object.values(cache.sessions)[0];
+    if (!s) return false;
+    if (type === 'in') s.cashIn += amount; else s.cashOut += amount;
+    return true;
+  }
 
   /** Réponse du Poste principal : mise à jour de la copie locale. */
   function remember(channel, args, result) {
@@ -61,6 +107,19 @@ function createOfflineStore(dir) {
       cache.productSeq = result.seq;
     } else if (channel === 'sales:create' && result?.success) {
       cache.lastTicketSeq = Math.max(cache.lastTicketSeq, result.ticket_seq || 0);
+      addSale(args[0]?.created_by, args[0]?.payment_method, result.total);
+    } else if (channel === 'cash:status') {
+      const userId = args[0];
+      if (result?.session) trackSession(userId, result.session, false);
+      else delete cache.sessions[userId];
+      cache.lastFloat = result?.lastFloat ?? cache.lastFloat;
+    } else if (channel === 'cash:open' && result?.success) {
+      trackSession(args[0].userId, result.session, true);
+    } else if (channel === 'cash:movement' && result?.success) {
+      addMovement(args[0].userId, args[0].cashierId, args[0].type, Number(args[0].amount));
+    } else if (channel === 'cash:close' && result?.success) {
+      delete cache.sessions[args[0].userId];
+      cache.lastFloat = cache.lastFloat || 0;
     } else {
       return;
     }
@@ -93,30 +152,81 @@ function createOfflineStore(dir) {
       subtotal += unit * it.quantity;
       items.push({ product_id: p.id, product_name: p.name, tax_mode: p.tax_mode, quantity: it.quantity, unit_price: unit });
     }
+    if (d.require_session && !cache.sessions[d.created_by]) {
+      return { success: false, code: 'SESSION_REQUIRED', error: 'Ouvrez la caisse (fond de caisse) avant de vendre.' };
+    }
     const dValue = Number(d.discount_value) || 0;
     let discountAmount = 0;
     if (d.discount_type === 'percent' && dValue > 0 && dValue <= 100) discountAmount = Math.round(subtotal * dValue / 100);
     else if (d.discount_type === 'fixed' && dValue > 0) discountAmount = Math.min(dValue, subtotal);
+    const total = subtotal - discountAmount;
 
     cache.lastTicketSeq += 1;
+    // Comme en ligne : stock décompté et produits vendus remontés en tête du Mode Caisse.
+    const stamp = nowSql();
     for (const it of items) {
       const p = cache.products.find((x) => x.id === it.product_id);
       p.quantity -= it.quantity;
+      p.updated_at = stamp;
+      cache.dirty = [p.id, ...cache.dirty.filter((id) => id !== p.id)];
     }
-    const entry = {
-      uid: crypto.randomUUID(),
-      payload: { ...d, ticket_seq: cache.lastTicketSeq, date: nowSql() },
-      items, subtotal, discountAmount, total: subtotal - discountAmount,
-    };
-    entry.payload.uid = entry.uid;
-    outbox.push(entry);
+    addSale(d.created_by, d.payment_method, total);
+    const entry = enqueue('sale', { ...d, ticket_seq: cache.lastTicketSeq, date: nowSql() });
+    Object.assign(entry, { items, subtotal, discountAmount, total });
     saveOutbox();
     saveCache();
     const reg = cache.responses['register:get'] || {};
     return {
       success: true, offline: true, id: `offline-${entry.uid}`,
-      total: entry.total, subtotal, discountAmount, register_code: reg.code, ticket_seq: cache.lastTicketSeq,
+      total, subtotal, discountAmount, register_code: reg.code, ticket_seq: cache.lastTicketSeq,
     };
+  }
+
+  function cashStatus(userId) {
+    const s = cache.sessions[userId];
+    return { session: s ? { id: s.id, register_code: (cache.responses['register:get'] || {}).code, user_id: userId, opening_float: s.opening_float, opened_at: s.opened_at } : null, lastFloat: cache.lastFloat || 0 };
+  }
+
+  function cashOpen({ userId, openingFloat }) {
+    const amount = Number(openingFloat);
+    if (!Number.isFinite(amount) || amount < 0) return { success: false, error: 'Fond de caisse invalide.' };
+    if (!cache.sessions[userId]) {
+      const entry = enqueue('open', { userId, openingFloat: amount, at: nowSql() });
+      trackSession(userId, { id: `offline-${entry.uid}`, opening_float: amount, opened_at: entry.payload.at }, true);
+      cache.lastFloat = amount;
+      saveCache();
+    }
+    return { success: true, offline: true, session: cashStatus(userId).session };
+  }
+
+  function cashMovement(d) {
+    if (!['admin', 'superadmin'].includes(userById(d.userId)?.role)) return { success: false, error: 'Réservé aux Admins.' };
+    const amount = Number(d.amount);
+    if (!['in', 'out'].includes(d.type) || !Number.isFinite(amount) || amount <= 0) return { success: false, error: 'Montant invalide.' };
+    if (!String(d.reason || '').trim()) return { success: false, error: 'Le motif est obligatoire.' };
+    if (!addMovement(d.userId, d.cashierId, d.type, amount)) return { success: false, error: 'Aucune caisse ouverte sur ce poste.' };
+    enqueue('movement', { ...d, amount, at: nowSql() });
+    saveCache();
+    return { success: true, offline: true };
+  }
+
+  function cashClose({ userId, countedCash }) {
+    const counted = Number(countedCash);
+    if (!Number.isFinite(counted) || counted < 0) return { success: false, error: 'Montant compté invalide.' };
+    const s = cache.sessions[userId];
+    if (!s) return { success: false, error: 'Aucune session ouverte.' };
+    const at = nowSql();
+    enqueue('close', { userId, countedCash: counted, at });
+    delete cache.sessions[userId];
+    saveCache();
+    const reg = cache.responses['register:get'] || {};
+    // Ticket Z local : seulement si toutes les ventes de la session sont connues ici.
+    const z = s.complete ? {
+      id: String(s.id).startsWith('offline-') ? '—' : s.id, registerCode: reg.code, user: userById(userId)?.username,
+      openedAt: s.opened_at, closedAt: at, openingFloat: s.opening_float, byMethod: s.byMethod,
+      cashIn: s.cashIn, cashOut: s.cashOut, counted,
+    } : null;
+    return { success: true, offline: true, z, ctx: { company: cache.responses['company:get'] || {} } };
   }
 
   /** Ticket d'une vente hors ligne, construit localement. */
@@ -124,13 +234,12 @@ function createOfflineStore(dir) {
     const entry = outbox.find((e) => `offline-${e.uid}` === saleId);
     if (!entry) return null;
     const reg = cache.responses['register:get'] || {};
-    const users = Object.values(cache.users).map((u) => u.user);
     const sale = {
       id: saleId, date: entry.payload.date, subtotal: entry.subtotal, total: entry.total,
       discount_type: entry.payload.discount_type || null, discount_value: Number(entry.payload.discount_value) || 0,
       discount_amount: entry.discountAmount, register_code: reg.code, ticket_seq: entry.payload.ticket_seq,
       payment_method: entry.payload.payment_method || 'cash', payment_ref: entry.payload.payment_ref || null,
-      created_by_name: users.find((u) => u.id === entry.payload.created_by)?.username || null,
+      created_by_name: userById(entry.payload.created_by)?.username || null,
       client_name: (cache.responses['clients:getAll'] || []).find((c) => c.id === entry.payload.client_id)?.name || null,
     };
     const ctx = {
@@ -145,26 +254,38 @@ function createOfflineStore(dir) {
 
   /** Réponse locale à une demande de l'interface quand le Poste principal est injoignable. */
   function answer(channel, args) {
-    if (channel === 'auth:login' || channel === 'auth:verifyPassword') return { found: true, value: offlineLogin(args[0], args[1]) };
-    if (channel === 'sales:create') return { found: true, value: createSale(args[0] || {}) };
-    if (channel === 'products:getAll') return { found: true, value: cache.products };
-    if (channel === 'products:getChanges') {
-      return { found: true, value: { seq: cache.productSeq, rows: Number(args[0]) === -1 ? cache.products : [], ids: cache.products.map((p) => p.id) } };
-    }
-    if (channel === 'products:getByBarcode') {
-      const code = normalizeBarcode(args[0]);
-      return { found: true, value: cache.products.find((p) => p.barcode && normalizeBarcode(p.barcode) === code) || null };
-    }
-    if (channel === 'promotions:getForProduct') return { found: true, value: null };
-    if (channel === 'cash:open' || channel === 'cash:close' || channel === 'cash:movement') {
-      return { found: true, value: { success: false, error: 'Indisponible hors ligne : attendez le retour de la connexion au Poste principal.' } };
-    }
+    const local = {
+      'auth:login': () => offlineLogin(args[0], args[1]),
+      'auth:verifyPassword': () => offlineLogin(args[0], args[1]),
+      'sales:create': () => createSale(args[0] || {}),
+      'cash:status': () => cashStatus(args[0]),
+      'cash:open': () => cashOpen(args[0] || {}),
+      'cash:movement': () => cashMovement(args[0] || {}),
+      'cash:close': () => cashClose(args[0] || {}),
+      'products:getAll': () => cache.products,
+      // Hors ligne : les produits modifiés par les ventes locales depuis la dernière
+      // demande (le numéro reste celui du Poste principal, pour la reprise en ligne).
+      'products:getChanges': () => {
+        const rows = Number(args[0]) === -1 ? cache.products : cache.dirty.map((id) => cache.products.find((p) => p.id === id)).filter(Boolean);
+        cache.dirty = [];
+        saveCache();
+        return { seq: cache.productSeq, rows, ids: cache.products.map((p) => p.id) };
+      },
+      // Version des données : change à chaque opération locale, pour rafraîchir les écrans.
+      'station:dataVersion': () => `${cache.responses['station:dataVersion'] ?? 0}+${cache.offlineVersion}`,
+      'products:getByBarcode': () => {
+        const code = normalizeBarcode(args[0]);
+        return cache.products.find((p) => p.barcode && normalizeBarcode(p.barcode) === code) || null;
+      },
+      'promotions:getForProduct': () => null,
+    }[channel];
+    if (local) return { found: true, value: local() };
     const k = key(channel, args);
     if (k in cache.responses) return { found: true, value: cache.responses[k] };
     return { found: false };
   }
 
-  /** Vente acceptée (ou déjà connue) par le Poste principal : retirée de la file. */
+  /** Opération acceptée (ou déjà connue) par le Poste principal : retirée de la file. */
   function done(uid) {
     outbox = outbox.filter((e) => e.uid !== uid);
     saveOutbox();
@@ -187,4 +308,4 @@ function createOfflineStore(dir) {
   };
 }
 
-module.exports = { createOfflineStore };
+module.exports = { createOfflineStore, REPLAY };

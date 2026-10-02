@@ -50,7 +50,7 @@ test.before(async () => {
   });
   guarded.handle('station:dataVersion', () => mutations);
   const log = () => {};
-  for (const h of ['auth', 'products', 'sales', 'settings', 'company', 'register', 'stores', 'promotions', 'clients']) {
+  for (const h of ['auth', 'products', 'sales', 'settings', 'company', 'register', 'stores', 'promotions', 'clients', 'cash']) {
     require(`../handlers/${h}`)(guarded, db, log, () => principal.status);
   }
   require('../handlers/exports')(guarded, db, log, {}, {});
@@ -273,5 +273,63 @@ test('hors ligne : la caisse continue de vendre, puis envoie ses ventes au retou
   // Envoi répété (coupure pendant la réponse) : la vente n'est pas comptée deux fois.
   const again = await client.rpc(pairing, VERSION, 'sales:createOffline', [{ items: [{ product_id: riz.id, quantity: 2 }], uid: sold[0].client_uid }]);
   assert.equal(again.duplicate, true);
+  assert.equal(db.getProductById(riz.id).quantity, stockBefore - 3);
+});
+
+test('Poste principal éteint dès le matin : la caisse redémarre, ouvre, vend et clôture, puis tout remonte', async () => {
+  const { startLinkedRegister } = require('./linkedRegister');
+  // Caisse redémarrée : nouvelle instance, même copie locale sur le disque (test précédent).
+  const handlers = {};
+  const zPrinted = [];
+  const startRegister = () => startLinkedRegister({ handle: (ch, fn) => { handlers[ch] = fn; } }, {
+    station: { getPairing: () => pairing, updatePrincipalHost: () => {}, getLocal: () => null, setLocal: () => {} },
+    app: { getVersion: () => VERSION, getPath: () => path.join(userData, 'caisse'), quit: () => {} },
+    receipt: { printReceipt: () => ({ success: true }), printZ: (z) => zPrinted.push(z) },
+  });
+  const call = (ch, ...args) => handlers[ch]({}, ...args);
+  const karimId = db.getAllUsers().find((u) => u.username === 'karim').id;
+  const riz = db.getAllProducts().find((p) => p.name === 'Riz 5kg');
+  const stockBefore = riz.quantity;
+
+  // La veille, en ligne : démarrage habituel de la caisse.
+  startRegister();
+  for (const [ch, ...a] of [['license:getStatus'], ['settings:get', 'cgu_version'], ['setup:needsSetup'], ['company:needsProfile'], ['company:get']]) await call(ch, ...a);
+
+  server.stop();
+  startRegister(); // la caisse redémarre alors que le Poste principal est éteint
+  assert.equal((await call('license:getStatus')).canAccess, true, 'écran de démarrage servi par la copie locale');
+  assert.equal((await call('auth:login', 'karim', 'caisse456')).success, true);
+  assert.equal((await call('cash:status', karimId)).session, null);
+  const refused = await call('sales:create', { items: [{ product_id: riz.id, quantity: 1 }], created_by: karimId, require_session: true });
+  assert.equal(refused.code, 'SESSION_REQUIRED', "il faut d'abord ouvrir la caisse");
+
+  // Une fois la coupure constatée, chaque clic répond tout de suite (pas d'attente réseau).
+  const t0 = Date.now();
+  for (let i = 0; i < 5; i++) await call('promotions:getForProduct', riz.id);
+  assert.ok(Date.now() - t0 < 500, `réponses locales lentes : ${Date.now() - t0} ms`);
+  const all = await call('products:getChanges', -1);
+  const seq = all.seq;
+  const localBefore = Number(all.rows.find((p) => p.id === riz.id).quantity);
+  const version = await call('station:dataVersion');
+
+  assert.equal((await call('cash:open', { userId: karimId, openingFloat: 10000 })).success, true, 'ouverture hors ligne');
+  assert.ok((await call('cash:status', karimId)).session);
+  await call('sales:create', { items: [{ product_id: riz.id, quantity: 2 }], created_by: karimId, require_session: true });
+  await call('sales:create', { items: [{ product_id: riz.id, quantity: 1 }], created_by: karimId, require_session: true, payment_method: 'mobile' });
+  // Comme en ligne : l'écran se rafraîchit, le stock baisse, le produit vendu remonte en tête.
+  assert.notEqual(await call('station:dataVersion'), version);
+  const changes = await call('products:getChanges', seq);
+  assert.deepEqual([changes.rows[0].id, changes.rows[0].quantity], [riz.id, localBefore - 3]);
+  assert.match((await call('cash:movement', { userId: karimId, type: 'out', amount: 500, reason: 'x' })).error, /Admins/);
+  const closed = await call('cash:close', { userId: karimId, countedCash: 18000 });
+  assert.deepEqual([closed.success, closed.offline, closed.z.byMethod.cash.total, closed.z.byMethod.mobile.total, closed.z.counted], [true, true, 8000, 4000, 18000]);
+  assert.equal((await call('station:linkStatus')).pending, 4, 'ouverture, 2 ventes, clôture');
+
+  await server.start();
+  for (let i = 0; i < 30 && (await call('station:linkStatus')).pending > 0; i++) await new Promise((r) => setTimeout(r, 500));
+  assert.deepEqual(await call('station:linkStatus'), { online: true, pending: 0 });
+  const session = db.listCashSessions({ registerCode: 'C2' }).find((x) => x.user_id === karimId);
+  assert.deepEqual([session.opening_float, session.expected_cash, session.counted_cash, session.difference], [10000, 18000, 18000, 0],
+    'session reconstituée sur le Poste principal, ventes rattachées');
   assert.equal(db.getProductById(riz.id).quantity, stockBefore - 3);
 });
