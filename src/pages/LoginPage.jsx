@@ -3,6 +3,8 @@ import { Moon, Sun } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import AppLogo from '../components/AppLogo';
+import RecoveryDialog from '../components/RecoveryDialog';
+import { useStation } from '../context/StationContext';
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -14,6 +16,10 @@ export default function LoginPage() {
   const [showPwd, setShowPwd] = useState(false);
   const [storeName, setStoreName] = useState('');
   const [ready, setReady] = useState(false);
+  const [recovering, setRecovering] = useState(false);
+  const [notice, setNotice] = useState('');
+  // Caisse reliée : les comptes sont sur le Poste principal, c'est là qu'on débloque.
+  const isLinkedRegister = useStation().role === 'register';
 
   useEffect(() => {
     window.api.company.get().then(c => {
@@ -147,7 +153,18 @@ export default function LoginPage() {
               : <><span>Se connecter</span><span className="lp-submit__arrow">→</span></>
             }
           </button>
+          {notice && <p className="lp-notice">{notice}</p>}
+          {!isLinkedRegister && (
+            <button type="button" className="lp-forgot" onClick={() => setRecovering(true)}>Mot de passe oublié ?</button>
+          )}
         </form>
+        {recovering && (
+          <RecoveryDialog
+            initialUsername={username.trim()}
+            onClose={() => setRecovering(false)}
+            onDone={(name) => { setRecovering(false); setUsername(name); setPassword(''); setError(''); setNotice('Mot de passe enregistré. Connectez-vous avec le nouveau mot de passe.'); }}
+          />
+        )}
 
       </div>
     </div>

@@ -81,15 +81,16 @@ async function startLocalEngine(station) {
     if (archived) console.log(`[StockFlow] Journal : ${archived} entrées de plus d'un an archivées`);
   } catch (err) { console.error('[StockFlow] Archivage du journal :', err.message); }
 
+  // Tests de chaque niveau de licence en développement : clé publique de test
+  // (fichier PEM). Ignorée par l'exe installé, qui n'accepte que la clé OVOSO.
+  const licensePublicKey = isDev && process.env.STOCKFLOW_TEST_LICENSE_KEY
+    ? require('fs').readFileSync(process.env.STOCKFLOW_TEST_LICENSE_KEY, 'utf8')
+    : undefined;
   const licenseService = createLicenseService({
     userDataDir: app.getPath('userData'),
     getSetting: (k) => db.getSetting(k),
     setSetting: (k, v) => db.setSetting(k, v),
-    // Tests de chaque niveau de licence en développement : clé publique de test
-    // (fichier PEM). Ignorée par l'exe installé, qui n'accepte que la clé OVOSO.
-    publicKey: isDev && process.env.STOCKFLOW_TEST_LICENSE_KEY
-      ? require('fs').readFileSync(process.env.STOCKFLOW_TEST_LICENSE_KEY, 'utf8')
-      : undefined,
+    publicKey: licensePublicKey,
   });
   // Tous les canaux métier passent par ce garde : sans licence valide, ils refusent.
   // Temps réel : chaque modification réussie (sur ce poste ou une Caisse reliée)
@@ -104,6 +105,8 @@ async function startLocalEngine(station) {
   });
   guardedIpc.handle('station:dataVersion', () => dataVersion);
   require('./handlers/license')(guardedIpc, licenseService, () => guardedIpc.invalidate());
+  const mailer = require('./mail/mailer').createMailer({ isDev, appVersion: app.getVersion() });
+  require('./handlers/recovery')(guardedIpc, db, log, mailer);
 
   require('./handlers/auth')(guardedIpc, db, log, () => guardedIpc.status());
   require('./handlers/products')(guardedIpc, db, log);

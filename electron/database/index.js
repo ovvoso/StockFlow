@@ -381,6 +381,12 @@ function migrate() {
   db.run('CREATE INDEX IF NOT EXISTS idx_products_barcode ON products(barcode)');
   db.run('CREATE INDEX IF NOT EXISTS idx_activity_created_at ON activity_log(created_at)');
   db.run('CREATE INDEX IF NOT EXISTS idx_activity_category ON activity_log(category)');
+  // Adresse e-mail du Super Admin : réinitialisation de son mot de passe oublié.
+  if (!hasCol('users', 'email'))
+    db.run('ALTER TABLE users ADD COLUMN email TEXT DEFAULT NULL');
+  if (!hasCol('users', 'email_verified'))
+    db.run('ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0');
+
   // Lignes de vente, d'achat et de retour : jointures des rapports et des fiches.
   db.run('CREATE INDEX IF NOT EXISTS idx_sale_items_sale ON sale_items(sale_id)');
   db.run('CREATE INDEX IF NOT EXISTS idx_sale_items_product ON sale_items(product_id)');

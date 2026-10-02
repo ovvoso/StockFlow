@@ -8,6 +8,7 @@ import LicenseActivationPage from './pages/LicenseActivationPage';
 import LicenseExpiredPage from './pages/LicenseExpiredPage';
 import ClockErrorPage from './pages/ClockErrorPage';
 import { LicenseProvider, useFeature, useIncludes } from './context/LicenseContext';
+import RecoveryEmailBanner from './components/RecoveryEmailBanner';
 import LicenseBanner from './components/license/LicenseBanner';
 import CGUPage from './pages/CGUPage';
 import { CGU_VERSION } from './data/cgu';
@@ -129,6 +130,11 @@ function AppLayout({ onLock }) {
     setPage(p);
   }
 
+  function openRecoveryEmail() {
+    setPage('settings');
+    setTimeout(() => document.getElementById('settings-recovery-email')?.scrollIntoView({ behavior: 'smooth' }), 50);
+  }
+
   function openLicense() {
     setPage('settings');
     // La section Licence est dans Paramètres : on y amène directement.
@@ -173,6 +179,7 @@ function AppLayout({ onLock }) {
       />
       <main className="main-content">
         <LicenseBanner onOpenLicense={openLicense} />
+        <RecoveryEmailBanner onOpenSettings={openRecoveryEmail} />
         {pages[page] || pages.dashboard}
       </main>
       {toast && <Toast key={toast.key} message={toast.message} type={toast.type} onClose={clearToast} />}

@@ -2,10 +2,13 @@ import React, { useState, useEffect } from 'react';
 import {
   LOCK_DELAY_OPTIONS, LOCK_DELAY_SETTING, LOCK_DELAY_EVENT, parseLockDelay,
 } from '../utils/lockDelay';
+import RecoveryEmailCard from './RecoveryEmailCard';
+import { useAuth } from '../context/AuthContext';
 
 // Paramètres > Sécurité (Super Admin et Admins) : durée du verrou d'inactivité du poste.
 export default function SecuritySection({ showToast }) {
   const [minutes, setMinutes] = useState(null);
+  const { isSuperAdmin } = useAuth();
 
   useEffect(() => {
     window.api.settings.get(LOCK_DELAY_SETTING).then((v) => setMinutes(parseLockDelay(v)));
@@ -46,6 +49,7 @@ export default function SecuritySection({ showToast }) {
           ))}
         </div>
       </div>
+      {isSuperAdmin && <RecoveryEmailCard showToast={showToast} />}
     </>
   );
 }

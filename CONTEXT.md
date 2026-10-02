@@ -52,6 +52,10 @@ _Avoid_: écran de verrouillage (ambigu avec licence expirée), mise en veille
 Premier compte créé à l'installation, propriétaire du logiciel ; il configure le système et crée les Admins.
 _Avoid_: premier administrateur, propriétaire, root
 
+**E-mail de récupération**:
+Adresse du Super Admin, saisie à l'installation, où StockFlow envoie un code à 6 chiffres pour réinitialiser son mot de passe oublié.
+_Avoid_: e-mail de secours, mail admin
+
 **Admin**:
 Compte de gestion complète de la boutique, créé par le Super Admin.
 _Avoid_: gérant, manager

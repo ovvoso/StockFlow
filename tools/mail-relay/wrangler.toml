@@ -1,0 +1,10 @@
+name = "stockflow-mail-relay"
+main = "worker.js"
+compatibility_date = "2026-09-01"
+
+# 5 e-mails par minute au plus par adresse et par poste.
+[[unsafe.bindings]]
+name = "RATE"
+type = "ratelimit"
+namespace_id = "1001"
+simple = { limit = 5, period = 60 }

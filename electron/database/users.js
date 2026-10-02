@@ -15,11 +15,15 @@ function completeSetup() {
   save();
 }
 
-function createSuperAdmin(username, password) {
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function createSuperAdmin(username, password, email) {
   try {
+    const mail = String(email || '').trim().toLowerCase();
+    if (mail && !EMAIL.test(mail)) return { success: false, error: 'Adresse e-mail invalide' };
     const hash = bcrypt.hashSync(password, 10);
-    getDb().run("INSERT INTO users (username, password_hash, role, active) VALUES (?, ?, 'superadmin', 1)",
-      [username, hash]);
+    getDb().run("INSERT INTO users (username, password_hash, role, active, email) VALUES (?, ?, 'superadmin', 1, ?)",
+      [username, hash, mail || null]);
     save();
     completeSetup();
     return { success: true, id: lastId() };
@@ -79,7 +83,33 @@ function changePassword(id, newPassword) {
   return { success: true };
 }
 
+function getUserById(id) {
+  return queryOne('SELECT id, username, role, active, email, email_verified FROM users WHERE id = ?', [id]);
+}
+
+/** Compte désigné par son identifiant ou son adresse e-mail (mot de passe oublié). */
+function findUserForReset(identifier) {
+  const v = String(identifier || '').trim();
+  return queryOne(
+    'SELECT id, username, role, active, email, email_verified FROM users WHERE username = ? OR (email IS NOT NULL AND email = ?)',
+    [v, v.toLowerCase()],
+  );
+}
+
+/** Nouvelle adresse : à vérifier de nouveau. */
+function setUserEmail(id, email) {
+  const mail = String(email || '').trim().toLowerCase();
+  if (mail && !EMAIL.test(mail)) return { success: false, error: 'Adresse e-mail invalide' };
+  run('UPDATE users SET email = ?, email_verified = 0 WHERE id = ?', [mail || null, id]);
+  return { success: true };
+}
+
+function markEmailVerified(id) {
+  run('UPDATE users SET email_verified = 1 WHERE id = ?', [id]);
+}
+
 module.exports = {
+  getUserById, findUserForReset, setUserEmail, markEmailVerified,
   needsSetup, isSetupComplete, completeSetup, createSuperAdmin,
   login, createUser, getAllUsers, toggleUserActive, deleteUser, changePassword,
 };
