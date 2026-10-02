@@ -86,7 +86,7 @@ test('la caisse vend via le Poste principal : ticket C2, stock commun', async ()
   assert.equal(sale.success, true);
   assert.deepEqual([sale.register_code, sale.ticket_seq], ['C2', 1]);
   assert.equal(db.getAllProducts().find((p) => p.id === riz.id).quantity, 48, 'stock décompté sur le Poste principal');
-  assert.deepEqual(await client.rpc(pairing, VERSION, 'register:get', []), { code: 'C2', name: 'Caisse 2' });
+  assert.deepEqual(await client.rpc(pairing, VERSION, 'register:get', []), { code: 'C2', name: 'Caisse 2', lastTicketSeq: 1 });
   const data = await client.rpc(pairing, VERSION, 'receipt:data', [sale.id]);
   assert.equal(data.sale.register_code, 'C2');
 });
@@ -223,4 +223,55 @@ test('mise à jour : un installateur d’une autre version que le Poste principa
   const moved = { ...pairing, principal: { ...pairing.principal, port: PORT + 10 } };
   assert.equal(await client.updateInfo(moved), null, 'ancien dépôt (9.9.9) ignoré par le Poste principal 9.9.10');
   other.stop();
+});
+
+test('hors ligne : la caisse continue de vendre, puis envoie ses ventes au retour, une seule fois', async () => {
+  const { startLinkedRegister } = require('./linkedRegister');
+  const handlers = {};
+  const printed = [];
+  startLinkedRegister({ handle: (ch, fn) => { handlers[ch] = fn; } }, {
+    station: { getPairing: () => pairing, updatePrincipalHost: () => {}, getLocal: () => null, setLocal: () => {} },
+    app: { getVersion: () => VERSION, getPath: () => path.join(userData, 'caisse'), quit: () => {} },
+    receipt: { printReceipt: (sale, items, ctx) => { printed.push({ sale, items, ctx }); return { success: true }; } },
+  });
+  const call = (ch, ...args) => handlers[ch]({}, ...args);
+
+  // En ligne : la caisse garde sa copie locale au fil de son utilisation.
+  db.createUser('karim', 'caisse456', 'user');
+  const karim = (await call('auth:login', 'karim', 'caisse456')).user;
+  await call('register:get');
+  await call('company:get');
+  await call('settings:get', 'tva_enabled');
+  const riz = { ...(await call('products:getChanges', -1)).rows.find((p) => p.name === 'Riz 5kg') };
+  const online = await call('sales:create', { items: [{ product_id: riz.id, quantity: 1 }], created_by: karim.id });
+  const stockBefore = db.getProductById(riz.id).quantity;
+
+  server.stop();
+  assert.equal((await call('auth:login', 'karim', 'mauvais')).success, false);
+  const login = await call('auth:login', 'karim', 'caisse456');
+  assert.deepEqual([login.success, login.offline], [true, true], 'caissier déjà connecté sur ce poste');
+  assert.equal((await call('auth:login', 'gerant', 'secret123')).success, false, 'jamais connecté ici : refusé hors ligne');
+
+  const s1 = await call('sales:create', { items: [{ product_id: riz.id, quantity: 2 }], created_by: karim.id });
+  const s2 = await call('sales:create', { items: [{ product_id: riz.id, quantity: 1 }], created_by: karim.id, payment_method: 'mobile', payment_ref: 'OM-1' });
+  assert.deepEqual([s1.offline, s1.ticket_seq, s2.ticket_seq, s1.total], [true, online.ticket_seq + 1, online.ticket_seq + 2, 8000]);
+  assert.equal((await call('products:getChanges', -1)).rows.find((p) => p.id === riz.id).quantity, riz.quantity - 3, 'stock local décompté');
+  assert.deepEqual(await call('station:linkStatus'), { online: false, pending: 2 });
+  await call('receipt:print', s1.id);
+  assert.equal(printed[0].sale.ticket_seq, s1.ticket_seq, 'ticket imprimé hors ligne');
+  assert.equal(printed[0].ctx.company.name, 'Supermarché Test');
+  assert.equal(db.getProductById(riz.id).quantity, stockBefore, 'rien n\'est encore arrivé sur le Poste principal');
+
+  await server.start();
+  for (let i = 0; i < 30 && (await call('station:linkStatus')).pending > 0; i++) await new Promise((r) => setTimeout(r, 500));
+  assert.deepEqual(await call('station:linkStatus'), { online: true, pending: 0 });
+  assert.equal(db.getProductById(riz.id).quantity, stockBefore - 3, 'ventes arrivées sur le Poste principal');
+  const sold = db.getSales({}).filter((s) => s.register_code === 'C2' && s.ticket_seq > online.ticket_seq);
+  assert.deepEqual(sold.map((s) => [s.ticket_seq, s.created_by, s.payment_method]).sort(),
+    [[s1.ticket_seq, karim.id, 'cash'], [s2.ticket_seq, karim.id, 'mobile']]);
+
+  // Envoi répété (coupure pendant la réponse) : la vente n'est pas comptée deux fois.
+  const again = await client.rpc(pairing, VERSION, 'sales:createOffline', [{ items: [{ product_id: riz.id, quantity: 2 }], uid: sold[0].client_uid }]);
+  assert.equal(again.duplicate, true);
+  assert.equal(db.getProductById(riz.id).quantity, stockBefore - 3);
 });

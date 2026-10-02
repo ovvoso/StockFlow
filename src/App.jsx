@@ -41,29 +41,27 @@ import RegistersPage from './pages/RegistersPage';
 import Sidebar, { NAV } from './components/Sidebar';
 import Toast from './components/Toast';
 
-// Caisse reliée : vérifie la liaison avec le Poste principal sans quitter le Mode Caisse.
-const LINK_CHECK_MS = 10 * 1000;
+// Caisse reliée : état de la liaison avec le Poste principal, et ventes faites hors
+// ligne en attente d'envoi (electron/station/offline.js).
+const LINK_CHECK_MS = 5 * 1000;
 
 function useLinkStatus(active) {
-  // true = en ligne · false = injoignable · 'update' = le Poste principal a changé de version
-  const [online, setOnline] = useState(true);
+  const [link, setLink] = useState({ online: true, pending: 0 });
   useEffect(() => {
     if (!active) return undefined;
-    const check = () => window.api.license.getStatus().then(
-      () => setOnline(true),
-      () => setOnline(false),
-    );
+    const check = () => window.api.station.linkStatus().then(setLink, () => {});
+    check();
     const id = setInterval(check, LINK_CHECK_MS);
     return () => clearInterval(id);
   }, [active]);
-  return online;
+  return link;
 }
 
 function AppLayout({ onLock }) {
   const { role, principal } = useStation();
   const { logout } = useAuth();
   const isLinkedRegister = role === 'register';
-  const online = useLinkStatus(isLinkedRegister);
+  const link = useLinkStatus(isLinkedRegister);
   const [page, setPage] = useState('dashboard');
   const [toast, setToast] = useState(null);
   const [posMode, setPosMode] = useState(false);
@@ -148,9 +146,14 @@ function AppLayout({ onLock }) {
   if (isLinkedRegister) {
     return (
       <>
-        {!online && (
+        {!link.online ? (
           <div className="link-banner" role="alert">
-            Poste principal « {principal?.name} » injoignable — les ventes reprendront dès le retour de la connexion.
+            Hors ligne : Poste principal « {principal?.name} » injoignable. Les ventes continuent et sont gardées sur cette caisse
+            {link.pending > 0 ? ` (${link.pending} en attente)` : ''} ; elles seront envoyées au retour de la connexion.
+          </div>
+        ) : link.pending > 0 && (
+          <div className="link-banner link-banner--sync" role="status">
+            Envoi des ventes faites hors ligne au Poste principal… ({link.pending} restante{link.pending > 1 ? 's' : ''})
           </div>
         )}
         <POSPage showToast={showToast} storeId={currentStoreId} onExit={logout} exitLabel="Se déconnecter (F10)" onLock={onLock} />

@@ -38,6 +38,7 @@ contextBridge.exposeInMainWorld('api', {
     renameRegister: (code, name) => ipcRenderer.invoke('station:renameRegister', code, name),
     setCurrentUser: (u) => ipcRenderer.invoke('station:setCurrentUser', u),
     dataVersion:    () => ipcRenderer.invoke('station:dataVersion'),
+    linkStatus:     () => ipcRenderer.invoke('station:linkStatus'),
     updatePackage:  () => ipcRenderer.invoke('station:updatePackage'),
     publishUpdate:  () => ipcRenderer.invoke('station:publishUpdate'),
     updateInfo:     () => ipcRenderer.invoke('station:updateInfo'),

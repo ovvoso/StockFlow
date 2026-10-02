@@ -98,6 +98,10 @@ _Avoid_: serveur, maître, poste central, back-office
 Installation sans données propres qui vend en passant par le Poste principal du même réseau local.
 _Avoid_: client, terminal, esclave, caisse secondaire
 
+**Vente hors ligne**:
+Vente faite par une Caisse reliée pendant que le Poste principal est injoignable ; gardée sur la caisse puis envoyée au retour de la connexion.
+_Avoid_: mode dégradé, vente différée
+
 **Appairage**:
 Rattachement d'une Caisse reliée à un Poste principal au moyen d'un code temporaire affiché sur le Poste principal.
 _Avoid_: jumelage, connexion, enregistrement

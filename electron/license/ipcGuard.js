@@ -66,6 +66,7 @@ const RESERVED = {
   'stores:getAll':        { feature: 'multiStore', filter: (stores) => stores.filter((s) => s.is_default) },
   // …et une opération qui en viserait une est rattachée à la boutique principale.
   'sales:create':         { feature: 'multiStore', toDefaultStore: true },
+  'sales:createOffline':  { feature: 'multiStore', toDefaultStore: true },
   'purchases:create':     { feature: 'multiStore', toDefaultStore: true },
   'returns:create':       { feature: 'multiStore', toDefaultStore: true },
 };

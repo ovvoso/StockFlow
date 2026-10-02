@@ -23,6 +23,7 @@ const REGISTER_CHANNELS = new Set([
   'stores:getAll',
   'stores:getDefault',
   'sales:create',
+  'sales:createOffline',
   'receipt:data',
   'station:dataVersion',
   'cash:status',
