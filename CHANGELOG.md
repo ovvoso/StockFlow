@@ -1,5 +1,11 @@
 # Historique des versions — StockFlow
 
+## 3.3.1 — 2026-10-02
+
+### Corrections
+
+- Relais d'e-mails d'OVOSO TECH branché (mot de passe oublié)
+
 ## 3.3.0 — 2026-10-02
 
 ### Nouveautés
