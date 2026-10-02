@@ -20,6 +20,7 @@ module.exports = function register(ipcMain, db, log) {
     return r;
   });
   ipcMain.handle('products:getByBarcode', (_e, barcode) => db.getProductByBarcode(barcode));
+  ipcMain.handle('products:getChanges', (_e, since) => db.getProductChanges(since));
 
   // ── CATEGORIES ────────────────────────────────────────────
   ipcMain.handle('categories:getAll', () => db.getAllCategories());

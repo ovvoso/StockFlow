@@ -81,6 +81,7 @@ contextBridge.exposeInMainWorld('api', {
     update: (id, d) => ipcRenderer.invoke('products:update', id, d),
     delete: (id) => ipcRenderer.invoke('products:delete', id),
     getByBarcode: (bc) => ipcRenderer.invoke('products:getByBarcode', bc),
+    getChanges: (since) => ipcRenderer.invoke('products:getChanges', since),
   },
   categories: {
     getAll: () => ipcRenderer.invoke('categories:getAll'),

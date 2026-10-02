@@ -85,6 +85,22 @@ function getProductsForExport() {
   `);
 }
 
+/**
+ * Produits créés ou modifiés (stock compris) depuis `since`, et la liste des
+ * produits existants pour retirer ceux qui ont été supprimés. since = -1 : tout.
+ */
+function getProductChanges(since = -1) {
+  const seq = queryOne('SELECT n FROM change_counter WHERE id = 1')?.n ?? 0;
+  const rows = queryAll(`
+    SELECT p.*, c.name as category_name, c.color as category_color
+    FROM products p LEFT JOIN categories c ON p.category_id = c.id
+    WHERE p.change_seq > ?
+    ORDER BY p.updated_at DESC
+  `, [Number(since)]);
+  const ids = queryAll('SELECT id FROM products').map((r) => r.id);
+  return { seq, rows, ids };
+}
+
 /** Codes-barres saisis avec un scanner en AZERTY (« (àààà… ») : remis en chiffres. */
 function normalizeStoredBarcodes() {
   for (const p of queryAll("SELECT id, barcode FROM products WHERE barcode IS NOT NULL AND barcode <> ''")) {
@@ -95,5 +111,5 @@ function normalizeStoredBarcodes() {
 
 module.exports = {
   getAllProducts, getProductsFiltered, getProductById, getProductByBarcode,
-  createProduct, updateProduct, deleteProduct, getProductsForExport, normalizeStoredBarcodes,
+  createProduct, updateProduct, deleteProduct, getProductsForExport, normalizeStoredBarcodes, getProductChanges,
 };

@@ -75,6 +75,11 @@ async function startLocalEngine(station) {
     backup.autoBackup(db.getDbPath());
   }
   db.checkLowStock();
+  // Journal d'activité de plus d'un an : archivé en CSV (dossier « archives »).
+  try {
+    const archived = db.archiveOldActivity(require('path').join(app.getPath('userData'), 'archives'));
+    if (archived) console.log(`[StockFlow] Journal : ${archived} entrées de plus d'un an archivées`);
+  } catch (err) { console.error('[StockFlow] Archivage du journal :', err.message); }
 
   const licenseService = createLicenseService({
     userDataDir: app.getPath('userData'),

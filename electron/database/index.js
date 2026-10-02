@@ -381,6 +381,33 @@ function migrate() {
   db.run('CREATE INDEX IF NOT EXISTS idx_products_barcode ON products(barcode)');
   db.run('CREATE INDEX IF NOT EXISTS idx_activity_created_at ON activity_log(created_at)');
   db.run('CREATE INDEX IF NOT EXISTS idx_activity_category ON activity_log(category)');
+  // Lignes de vente, d'achat et de retour : jointures des rapports et des fiches.
+  db.run('CREATE INDEX IF NOT EXISTS idx_sale_items_sale ON sale_items(sale_id)');
+  db.run('CREATE INDEX IF NOT EXISTS idx_sale_items_product ON sale_items(product_id)');
+  db.run('CREATE INDEX IF NOT EXISTS idx_purchase_items_purchase ON purchase_items(purchase_id)');
+  db.run('CREATE INDEX IF NOT EXISTS idx_purchase_items_product ON purchase_items(product_id)');
+  db.run('CREATE INDEX IF NOT EXISTS idx_return_items_return ON return_items(return_id)');
+  db.run('CREATE INDEX IF NOT EXISTS idx_returns_sale ON returns(sale_id)');
+  db.run('CREATE INDEX IF NOT EXISTS idx_sales_store ON sales(store_id)');
+  db.run('CREATE INDEX IF NOT EXISTS idx_sales_client ON sales(client_id)');
+  db.run('CREATE INDEX IF NOT EXISTS idx_sales_session ON sales(cash_session_id)');
+
+  // Produits modifiés : chaque création ou modification (stock compris) reçoit un
+  // numéro croissant. Le Mode Caisse ne redemande que les produits changés depuis
+  // son dernier chargement, au lieu du catalogue entier à chaque vente.
+  if (!hasCol('products', 'change_seq'))
+    db.run('ALTER TABLE products ADD COLUMN change_seq INTEGER NOT NULL DEFAULT 0');
+  db.run('CREATE TABLE IF NOT EXISTS change_counter (id INTEGER PRIMARY KEY CHECK (id = 1), n INTEGER NOT NULL)');
+  db.run('INSERT OR IGNORE INTO change_counter (id, n) VALUES (1, 0)');
+  db.run('CREATE INDEX IF NOT EXISTS idx_products_change_seq ON products(change_seq)');
+  for (const event of ['INSERT', 'UPDATE']) {
+    db.run(`CREATE TRIGGER IF NOT EXISTS trg_products_${event.toLowerCase()}_seq AFTER ${event} ON products
+      ${event === 'UPDATE' ? 'WHEN NEW.change_seq = OLD.change_seq' : ''}
+      BEGIN
+        UPDATE change_counter SET n = n + 1 WHERE id = 1;
+        UPDATE products SET change_seq = (SELECT n FROM change_counter WHERE id = 1) WHERE id = NEW.id;
+      END`);
+  }
 
   company.migrateLegacyStoreInfo();
 

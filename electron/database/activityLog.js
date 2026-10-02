@@ -58,4 +58,29 @@ function getActivityStats() {
   return { todayCount, totalCount, byCategory, byUser };
 }
 
-module.exports = { logActivity, getActivityLog, clearActivityLog, getActivityStats };
+/**
+ * Journal de plus de `months` mois : copié dans un fichier CSV (un par année,
+ * dans `dir`) puis retiré de la base, pour qu'elle ne grossisse pas sans fin.
+ * Rien n'est perdu : le fichier s'ouvre dans Excel.
+ */
+function archiveOldActivity(dir, months = 12) {
+  const fs = require('fs');
+  const path = require('path');
+  const cutoff = `-${months} months`;
+  const rows = queryAll("SELECT * FROM activity_log WHERE created_at < datetime('now', ?) ORDER BY created_at", [cutoff]);
+  if (!rows.length) return 0;
+  fs.mkdirSync(dir, { recursive: true });
+  const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const byYear = {};
+  for (const r of rows) (byYear[String(r.created_at).slice(0, 4)] ||= []).push(r);
+  for (const [year, list] of Object.entries(byYear)) {
+    const file = path.join(dir, `journal-${year}.csv`);
+    const head = fs.existsSync(file) ? '' : '﻿Date;Utilisateur;Action;Catégorie;Détails\n';
+    const body = list.map((r) => [r.created_at, r.username, r.action, r.category, r.details].map(cell).join(';')).join('\n');
+    fs.appendFileSync(file, head + body + '\n', 'utf8');
+  }
+  run("DELETE FROM activity_log WHERE created_at < datetime('now', ?)", [cutoff]);
+  return rows.length;
+}
+
+module.exports = { logActivity, getActivityLog, clearActivityLog, getActivityStats, archiveOldActivity };

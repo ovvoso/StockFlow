@@ -12,6 +12,9 @@ import { OpeningDialog, ClosingDialog, MovementDialog } from '../components/cash
 import useBarcodeScanner from '../hooks/useBarcodeScanner';
 import { normalizeBarcode } from '../../shared/barcode';
 
+// Au-delà, la grille ralentirait l'écran : on scanne ou on recherche.
+const GRID_LIMIT = 120;
+
 export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel = 'Quitter la caisse (F10)' }) {
   const { user, isAdmin } = useAuth();
   // Session de caisse (ouverture, clôture) et moyen de paiement.
@@ -47,9 +50,27 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
   const [askClient, setAskClient] = useState(!isLinkedRegister);
   const [sellBeyondStock, setSellBeyondStock] = useState(true);
 
+  // Catalogue : chargé en entier une fois, puis seuls les produits modifiés depuis
+  // (stock après une vente, prix…) sont redemandés à chaque mise à jour.
+  const productSeq = useRef(-1);
+  const loadProducts = useCallback(async () => {
+    const { seq, rows, ids } = await window.api.products.getChanges(productSeq.current);
+    const first = productSeq.current === -1;
+    productSeq.current = seq;
+    if (first) return rows;
+    setProducts((cur) => {
+      const changed = new Map(rows.map((r) => [r.id, r]));
+      const alive = new Set(ids);
+      const kept = cur.filter((p) => alive.has(p.id)).map((p) => changed.get(p.id) || p);
+      const known = new Set(kept.map((p) => p.id));
+      return [...rows.filter((r) => !known.has(r.id)), ...kept];
+    });
+    return undefined;
+  }, []);
+
   const load = useCallback(async () => {
     const [p, c, cl, tvaEnabled, tvaRate, ask, beyond] = await Promise.all([
-      window.api.products.getAll(),
+      loadProducts(),
       window.api.categories.getAll(),
       window.api.clients.getAll(),
       window.api.settings.get('tva_enabled'),
@@ -57,11 +78,12 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
       window.api.settings.get(isLinkedRegister ? 'register_ask_client' : 'pos_ask_client'),
       window.api.settings.get('sell_beyond_stock'),
     ]);
-    setProducts(p); setCategories(c); setClients(cl);
+    if (p) setProducts(p);
+    setCategories(c); setClients(cl);
     setTva({ enabled: tvaEnabled === '1', rate: Number(tvaRate || 0) });
     setAskClient(ask === null ? !isLinkedRegister : ask === '1');
     setSellBeyondStock(beyond !== '0');
-  }, [isLinkedRegister]);
+  }, [isLinkedRegister, loadProducts]);
 
   useEffect(() => { load(); }, [load]);
   useDataRefresh(load);
@@ -380,7 +402,7 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
 
           {/* Grid */}
           <div className="pos-grid">
-            {filtered.map(p => {
+            {filtered.slice(0, GRID_LIMIT).map(p => {
               const inCart = cart.find(c => c.product_id === p.id);
               return (
                 <button key={p.id} className={`pos-product-card ${inCart ? 'pos-product-card--in-cart' : ''}`}
@@ -402,6 +424,11 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
             })}
             {filtered.length === 0 && (
               <div className="pos-grid__empty">Aucun produit trouvé</div>
+            )}
+            {filtered.length > GRID_LIMIT && (
+              <div className="pos-grid__more">
+                {filtered.length - GRID_LIMIT} autres produits : scannez ou affinez la recherche.
+              </div>
             )}
           </div>
         </div>
