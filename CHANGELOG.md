@@ -1,5 +1,11 @@
 # Historique des versions — StockFlow
 
+## 3.3.0 — 2026-10-02
+
+### Nouveautés
+
+- Vente hors ligne sur les caisses reliées
+
 ## 3.2.1 — 2026-10-02
 
 ### Corrections
