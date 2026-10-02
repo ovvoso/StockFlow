@@ -1,6 +1,8 @@
 name = "stockflow-mail-relay"
 main = "worker.js"
 compatibility_date = "2026-09-01"
+workers_dev = true
+preview_urls = false
 
 # 5 e-mails par minute au plus par adresse et par poste.
 [[ratelimits]]
