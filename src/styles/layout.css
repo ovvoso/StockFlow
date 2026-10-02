@@ -316,3 +316,4 @@
 .diff--pos { color: var(--warning) !important; }
 .diff--ok { color: var(--success) !important; }
 .link-banner--sync { background: var(--warning); color: #1a1d28; }
+.link-banner--ok { background: var(--success); }

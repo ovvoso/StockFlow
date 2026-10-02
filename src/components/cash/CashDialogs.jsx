@@ -49,7 +49,7 @@ export function ClosingDialog({ userId, onClosed, onClose }) {
     const r = await window.api.cash.close({ userId, countedCash: Number(amount) });
     if (!r.success) { setError(r.error); return; }
     setResult(r);
-    window.api.cash.printZ(r.z, r.ctx);
+    if (r.z) window.api.cash.printZ(r.z, r.ctx);
   }
 
   return (
@@ -57,10 +57,16 @@ export function ClosingDialog({ userId, onClosed, onClose }) {
       {result ? (
         <div className="cash-dialog cash-dialog--done">
           <div className="cash-dialog__check">✓</div>
-          <p><strong>Clôture n°{result.z.id} enregistrée.</strong></p>
-          <p className="form-hint">Remettez le ticket Z et la caisse à votre responsable.</p>
+          <p><strong>{result.offline ? 'Clôture enregistrée sur cette caisse.' : `Clôture n°${result.z.id} enregistrée.`}</strong></p>
+          <p className="form-hint">
+            {result.offline
+              ? 'Poste principal injoignable : elle lui sera envoyée au retour de la connexion. Remettez la caisse à votre responsable.'
+              : 'Remettez le ticket Z et la caisse à votre responsable.'}
+          </p>
           <div className="cash-dialog__actions">
-            <button type="button" className="btn btn--ghost" onClick={() => window.api.cash.printZ(result.z, result.ctx)}>Réimprimer le ticket Z</button>
+            {result.z && (
+              <button type="button" className="btn btn--ghost" onClick={() => window.api.cash.printZ(result.z, result.ctx)}>Réimprimer le ticket Z</button>
+            )}
             <button type="button" className="btn btn--primary" onClick={onClosed}>Terminer</button>
           </div>
         </div>

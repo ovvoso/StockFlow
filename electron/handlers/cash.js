@@ -28,6 +28,29 @@ module.exports = function register(ipcMain, db, log, receipt) {
     return { ...r, ctx: { company: db.getCompany() } };
   });
 
+  // Opérations faites hors ligne par une Caisse reliée, envoyées à son retour
+  // (electron/station/offline.js), avec leur heure d'origine.
+  const fromRegister = (e) => e?.stationRegister?.code;
+  const offlineOf = (d) => ({ uid: d.uid, at: d.at });
+  ipcMain.handle('cash:openOffline', (e, d) => {
+    if (!fromRegister(e)) return { success: false, error: 'Réservé aux caisses reliées' };
+    const r = db.openSession({ registerCode: fromRegister(e), userId: d.userId, openingFloat: d.openingFloat }, offlineOf(d));
+    if (r.success && !r.duplicate) log('create', 'sale', `Ouverture de caisse ${fromRegister(e)} hors ligne (fond : ${d.openingFloat})`, d.userId);
+    return r;
+  });
+  ipcMain.handle('cash:movementOffline', (e, d) => {
+    if (!fromRegister(e)) return { success: false, error: 'Réservé aux caisses reliées' };
+    const r = db.addCashMovement({ ...d, registerCode: fromRegister(e) }, offlineOf(d));
+    if (r.success && !r.duplicate) log('create', 'sale', `${d.type === 'in' ? 'Entrée' : 'Sortie'} d'espèces ${fromRegister(e)} hors ligne : ${d.amount} (${d.reason})`, d.userId);
+    return r;
+  });
+  ipcMain.handle('cash:closeOffline', (e, d) => {
+    if (!fromRegister(e)) return { success: false, error: 'Réservé aux caisses reliées' };
+    const r = db.closeSession({ registerCode: fromRegister(e), userId: d.userId, countedCash: d.countedCash }, offlineOf(d));
+    if (r.success && !r.duplicate) log('update', 'sale', `Clôture de caisse ${fromRegister(e)} hors ligne n°${r.z.id}`, d.userId);
+    return r;
+  });
+
   // Rapports › Clôtures (licence Pro) : attendu et écart, pour le gérant.
   ipcMain.handle('cash:listSessions', (_e, filters) => db.listCashSessions(filters));
 

@@ -6,7 +6,11 @@
 const path = require('path');
 const client = require('./client');
 const { REGISTER_CHANNELS } = require('./policy');
-const { createOfflineStore } = require('./offline');
+const { createOfflineStore, REPLAY } = require('./offline');
+
+// Tant que la file n'est pas vide, ces opérations s'y ajoutent : l'ordre est conservé
+// (ouverture avant les ventes, ventes avant la clôture, numéros de ticket à la suite).
+const QUEUED = new Set(['sales:create', 'cash:status', 'cash:open', 'cash:movement', 'cash:close']);
 
 const SYNC_MS = 5000;
 
@@ -47,7 +51,13 @@ function startLinkedRegister(ipcMain, { station, app, receipt }) {
 
   async function remote(channel, args) {
     // Ventes en attente : les suivantes attendent leur tour, pour garder l'ordre des tickets.
-    if (channel === 'sales:create' && offline.pending() > 0) return offline.answer(channel, args).value;
+    if (QUEUED.has(channel) && offline.pending() > 0) return offline.answer(channel, args).value;
+    // Coupure déjà constatée : réponse locale immédiate, sans attendre le réseau à chaque
+    // clic ; le retour du Poste principal est guetté en arrière-plan (sync).
+    if (!online) {
+      const local = offline.answer(channel, args);
+      if (local.found) return local.value;
+    }
     try {
       const result = await principal(channel, args);
       online = true;
@@ -75,18 +85,18 @@ function startLinkedRegister(ipcMain, { station, app, receipt }) {
       for (let e = offline.next(); e; e = offline.next()) {
         let r;
         try {
-          r = await client.rpc(pairing, version, 'sales:createOffline', [e.payload], currentUser);
+          r = await client.rpc(pairing, version, REPLAY[e.kind], [e.payload], currentUser);
         } catch (err) {
           if (err.message === 'PRINCIPAL_UNREACHABLE') online = false;
           break; // caisse révoquée, version différente… : on garde la file
         }
         online = true;
         if (r?.success) {
-          sentIds.set(`offline-${e.uid}`, r.id);
+          if (e.kind === 'sale') sentIds.set(`offline-${e.uid}`, r.id);
           offline.done(e.uid);
         } else {
           offline.reject(e.uid, r?.error || 'Refusée par le Poste principal');
-          console.error(`[Caisse reliée] Vente hors ligne refusée : ${r?.error}`);
+          console.error(`[Caisse reliée] Opération hors ligne (${e.kind}) refusée : ${r?.error}`);
         }
       }
     } finally {

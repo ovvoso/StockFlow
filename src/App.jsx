@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { useInactivityLock } from './hooks/useInactivityLock';
@@ -62,6 +62,19 @@ function AppLayout({ onLock }) {
   const { logout } = useAuth();
   const isLinkedRegister = role === 'register';
   const link = useLinkStatus(isLinkedRegister);
+  // Perte ou retour de la connexion : bandeau de quelques secondes ; l'état reste
+  // visible en permanence dans l'en-tête du Mode Caisse.
+  const [linkNotice, setLinkNotice] = useState(null);
+  const wasOnline = useRef(true);
+  useEffect(() => {
+    if (link.online === wasOnline.current) return undefined;
+    wasOnline.current = link.online;
+    setLinkNotice(link.online
+      ? { ok: true, text: 'Connexion au Poste principal rétablie : les ventes faites hors ligne lui sont envoyées.' }
+      : { ok: false, text: 'Poste principal injoignable : la caisse continue de vendre en autonomie.' });
+    const id = setTimeout(() => setLinkNotice(null), 5000);
+    return () => clearTimeout(id);
+  }, [link.online]);
   const [page, setPage] = useState('dashboard');
   const [toast, setToast] = useState(null);
   const [posMode, setPosMode] = useState(false);
@@ -146,17 +159,10 @@ function AppLayout({ onLock }) {
   if (isLinkedRegister) {
     return (
       <>
-        {!link.online ? (
-          <div className="link-banner" role="alert">
-            Hors ligne : Poste principal « {principal?.name} » injoignable. Les ventes continuent et sont gardées sur cette caisse
-            {link.pending > 0 ? ` (${link.pending} en attente)` : ''} ; elles seront envoyées au retour de la connexion.
-          </div>
-        ) : link.pending > 0 && (
-          <div className="link-banner link-banner--sync" role="status">
-            Envoi des ventes faites hors ligne au Poste principal… ({link.pending} restante{link.pending > 1 ? 's' : ''})
-          </div>
+        {linkNotice && (
+          <div className={`link-banner ${linkNotice.ok ? 'link-banner--ok' : ''}`} role="status">{linkNotice.text}</div>
         )}
-        <POSPage showToast={showToast} storeId={currentStoreId} onExit={logout} exitLabel="Se déconnecter (F10)" onLock={onLock} />
+        <POSPage showToast={showToast} storeId={currentStoreId} onExit={logout} exitLabel="Se déconnecter (F10)" onLock={onLock} link={link} />
         {toast && <Toast key={toast.key} message={toast.message} type={toast.type} onClose={clearToast} />}
       </>
     );

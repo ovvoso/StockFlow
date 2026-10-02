@@ -18,13 +18,20 @@ function lastOpeningFloat(registerCode) {
   return queryOne('SELECT opening_float FROM cash_sessions WHERE register_code = ? ORDER BY id DESC LIMIT 1', [registerCode])?.opening_float ?? 0;
 }
 
-function openSession({ registerCode, userId, openingFloat }) {
+// `offline` ({ uid, at }) : opération faite hors ligne par une Caisse reliée, envoyée
+// à son retour avec son heure d'origine ; l'identifiant unique évite tout doublon.
+function openSession({ registerCode, userId, openingFloat }, offline = null) {
   const amount = Number(openingFloat);
   if (!Number.isFinite(amount) || amount < 0) return { success: false, error: 'Fond de caisse invalide.' };
   if (!userId) return { success: false, error: 'Caissier inconnu.' };
+  if (offline?.uid) {
+    const known = queryOne('SELECT * FROM cash_sessions WHERE open_uid = ?', [offline.uid]);
+    if (known) return { success: true, duplicate: true, session: known };
+  }
   const existing = getOpenSession(registerCode, userId);
   if (existing) return { success: true, session: existing };
-  run('INSERT INTO cash_sessions (register_code, user_id, opening_float) VALUES (?, ?, ?)', [registerCode, userId, amount]);
+  run("INSERT INTO cash_sessions (register_code, user_id, opening_float, opened_at, open_uid) VALUES (?, ?, ?, COALESCE(?, datetime('now')), ?)",
+    [registerCode, userId, amount, offline?.at || null, offline?.uid || null]);
   return { success: true, session: queryOne('SELECT * FROM cash_sessions WHERE id = ?', [lastId()]) };
 }
 
@@ -34,7 +41,10 @@ function isAdminUser(userId) {
 }
 
 /** Entrée ou sortie d'espèces hors vente : réservée aux Admins, motif obligatoire. */
-function addCashMovement({ registerCode, userId, cashierId, type, amount, reason }) {
+function addCashMovement({ registerCode, userId, cashierId, type, amount, reason }, offline = null) {
+  if (offline?.uid && queryOne('SELECT 1 AS x FROM cash_movements WHERE client_uid = ?', [offline.uid])) {
+    return { success: true, duplicate: true };
+  }
   if (!isAdminUser(userId)) return { success: false, error: 'Réservé aux Admins.' };
   if (!['in', 'out'].includes(type)) return { success: false, error: 'Type de mouvement invalide.' };
   const value = Number(amount);
@@ -46,8 +56,8 @@ function addCashMovement({ registerCode, userId, cashierId, type, amount, reason
   const session = getOpenSession(registerCode, cashierId || userId)
     || queryOne('SELECT * FROM cash_sessions WHERE register_code = ? AND closed_at IS NULL ORDER BY id DESC LIMIT 1', [registerCode]);
   if (!session) return { success: false, error: 'Aucune caisse ouverte sur ce poste.' };
-  run('INSERT INTO cash_movements (session_id, type, amount, reason, user_id) VALUES (?, ?, ?, ?, ?)',
-    [session.id, type, value, why.slice(0, 120), userId]);
+  run("INSERT INTO cash_movements (session_id, type, amount, reason, user_id, created_at, client_uid) VALUES (?, ?, ?, ?, ?, COALESCE(?, datetime('now')), ?)",
+    [session.id, type, value, why.slice(0, 120), userId, offline?.at || null, offline?.uid || null]);
   return { success: true };
 }
 
@@ -71,15 +81,22 @@ function sessionFigures(sessionId) {
  * Clôture à l'aveugle : le caissier saisit les espèces comptées. L'attendu et l'écart
  * sont enregistrés mais ne lui sont pas renvoyés (ticket Z sans attendu ni écart).
  */
-function closeSession({ registerCode, userId, countedCash }) {
+function closeSession({ registerCode, userId, countedCash }, offline = null) {
   const counted = Number(countedCash);
   if (!Number.isFinite(counted) || counted < 0) return { success: false, error: 'Montant compté invalide.' };
+  if (offline?.uid && queryOne('SELECT 1 AS x FROM cash_sessions WHERE close_uid = ?', [offline.uid])) {
+    return { success: true, duplicate: true };
+  }
   const s = getOpenSession(registerCode, userId);
-  if (!s) return { success: false, error: 'Aucune session ouverte.' };
+  if (!s) {
+    // Hors ligne : rien à clôturer ici (session jamais ouverte sur ce poste) ; la
+    // clôture n'est pas rejouée indéfiniment.
+    return offline ? { success: true, duplicate: true } : { success: false, error: 'Aucune session ouverte.' };
+  }
   const f = sessionFigures(s.id);
   const difference = Math.round((counted - f.expected) * 100) / 100;
-  run("UPDATE cash_sessions SET closed_at = datetime('now'), counted_cash = ?, expected_cash = ?, difference = ? WHERE id = ?",
-    [counted, f.expected, difference, s.id]);
+  run("UPDATE cash_sessions SET closed_at = COALESCE(?, datetime('now')), counted_cash = ?, expected_cash = ?, difference = ?, close_uid = ? WHERE id = ?",
+    [offline?.at || null, counted, f.expected, difference, offline?.uid || null, s.id]);
 
   const threshold = Number(getSetting('cash_diff_threshold')) || DEFAULT_DIFF_THRESHOLD;
   if (Math.abs(difference) >= threshold) {
