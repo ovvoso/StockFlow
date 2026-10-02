@@ -29,6 +29,7 @@ Référence de ce que débloque chaque type de licence. Vocabulaire : voir [CONT
 | Clé | Fonctionnalité | Standard | Pro | Entreprise |
 |---|---|:-:|:-:|:-:|
 | `posMode` | Mode Caisse : encaissement plein écran, moyens de paiement | — | ✅ | ✅ |
+| `inventory` | Inventaire physique par scan | — | ✅ | ✅ |
 | `reports` | Rapports (jour, mois, année) | — | ✅ | ✅ |
 | `exports` | Exports CSV, Excel et PDF | — | ✅ | ✅ |
 | `promotions` | Promotions | — | ✅ | ✅ |

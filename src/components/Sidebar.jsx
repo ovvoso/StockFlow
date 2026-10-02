@@ -4,7 +4,7 @@ import { useTheme } from '../context/ThemeContext';
 import NotificationPanel from './NotificationPanel';
 import {
   ScanBarcode, LayoutDashboard, Package, Receipt, BadgePercent, Truck, Undo2, Users, Factory,
-  ScrollText, MonitorSmartphone, UserCog, ChartColumn, Download, Settings, Sun, Moon, LogOut, Bell,
+  ScrollText, MonitorSmartphone, ClipboardCheck, UserCog, ChartColumn, Download, Settings, Sun, Moon, LogOut, Bell,
 } from 'lucide-react';
 import AppLogo from './AppLogo';
 import { useIncludes } from '../context/LicenseContext';
@@ -16,6 +16,7 @@ export const NAV = [
   { id: 'pos',        label: 'Mode Caisse',     icon: ScanBarcode, min: 'user', accent: true, feature: 'posMode' },
   { id: 'dashboard',  label: 'Dashboard',       icon: LayoutDashboard, min: 'user' },
   { id: 'products',   label: 'Produits',        icon: Package, min: 'user' },
+  { id: 'inventory',  label: 'Inventaire',      icon: ClipboardCheck, min: 'admin', feature: 'inventory' },
   { id: 'sales',      label: 'Ventes',          icon: Receipt, min: 'user' },
   { id: 'promotions', label: 'Promotions',      icon: BadgePercent, min: 'admin', feature: 'promotions' },
   { id: 'purchases',  label: 'Achats',          icon: Truck, min: 'user' },

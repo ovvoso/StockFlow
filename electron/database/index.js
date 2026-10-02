@@ -26,6 +26,7 @@ const company = require('./company');
 const register = require('./register');
 const linkedRegisters = require('./linkedRegisters');
 const cashSessions = require('./cashSessions');
+const inventory = require('./inventory');
 
 function isReady() { return getDb() !== null; }
 function getDbPath() { return _dbPath; }
@@ -398,6 +399,25 @@ function migrate() {
   db.run('CREATE INDEX IF NOT EXISTS idx_sales_client ON sales(client_id)');
   db.run('CREATE INDEX IF NOT EXISTS idx_sales_session ON sales(cash_session_id)');
 
+  // Inventaire physique : comptage par scan, puis validation qui aligne le stock.
+  db.run(`CREATE TABLE IF NOT EXISTS inventories (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    status TEXT NOT NULL DEFAULT 'open',
+    created_by INTEGER,
+    started_at TEXT DEFAULT (datetime('now')),
+    finished_at TEXT
+  )`);
+  db.run(`CREATE TABLE IF NOT EXISTS inventory_lines (
+    inventory_id INTEGER NOT NULL,
+    product_id INTEGER NOT NULL,
+    counted INTEGER NOT NULL DEFAULT 0,
+    expected INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT DEFAULT (datetime('now')),
+    PRIMARY KEY (inventory_id, product_id),
+    FOREIGN KEY (inventory_id) REFERENCES inventories(id) ON DELETE CASCADE,
+    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+  )`);
+
   // Produits modifiés : chaque création ou modification (stock compris) reçoit un
   // numéro croissant. Le Mode Caisse ne redemande que les produits changés depuis
   // son dernier chargement, au lieu du catalogue entier à chaque vente.
@@ -428,6 +448,7 @@ const TRANSACTIONAL = [
   'createPurchase', 'deletePurchase',
   'createReturn', 'deleteReturn',
   'deleteStore', 'seedDemoData',
+  'validateInventory',
 ];
 
 function withTransactions(api) {
@@ -443,6 +464,7 @@ module.exports = withTransactions({
   initialize, isReady, getDbPath, reloadDb, replaceDatabase, closeDb, saveNow,
   ...users,
   ...products,
+  ...inventory,
   ...categories,
   ...clients,
   ...suppliers,

@@ -102,6 +102,12 @@ _Avoid_: client, terminal, esclave, caisse secondaire
 Rattachement d'une Caisse reliée à un Poste principal au moyen d'un code temporaire affiché sur le Poste principal.
 _Avoid_: jumelage, connexion, enregistrement
 
+### Stock
+
+**Inventaire**:
+Comptage physique des articles en rayon (un scan = une unité, ou quantité saisie) ; sa validation aligne le stock sur le compté et conserve les écarts. Les produits non comptés gardent leur stock.
+_Avoid_: recensement, comptage de stock
+
 ### Argent en caisse
 
 **Session de caisse**:

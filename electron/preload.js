@@ -91,6 +91,16 @@ contextBridge.exposeInMainWorld('api', {
     getByBarcode: (bc) => ipcRenderer.invoke('products:getByBarcode', bc),
     getChanges: (since) => ipcRenderer.invoke('products:getChanges', since),
   },
+  inventory: {
+    getOpen:    () => ipcRenderer.invoke('inventory:getOpen'),
+    get:        (id) => ipcRenderer.invoke('inventory:get', id),
+    list:       () => ipcRenderer.invoke('inventory:list'),
+    start:      (userId) => ipcRenderer.invoke('inventory:start', userId),
+    count:      (id, productId, opts) => ipcRenderer.invoke('inventory:count', id, productId, opts),
+    removeLine: (id, productId) => ipcRenderer.invoke('inventory:removeLine', id, productId),
+    validate:   (id, userId) => ipcRenderer.invoke('inventory:validate', id, userId),
+    cancel:     (id, userId) => ipcRenderer.invoke('inventory:cancel', id, userId),
+  },
   categories: {
     getAll: () => ipcRenderer.invoke('categories:getAll'),
     create: (d) => ipcRenderer.invoke('categories:create', d),

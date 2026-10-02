@@ -33,6 +33,14 @@ const RESERVED = {
   'promotions:toggle':    { feature: 'promotions' },
   'promotions:getActive':     { feature: 'promotions', fallback: () => [] },
   'promotions:getForProduct': { feature: 'promotions', fallback: () => null },
+  'inventory:getOpen':    { feature: 'inventory', fallback: () => null },
+  'inventory:get':        { feature: 'inventory' },
+  'inventory:list':       { feature: 'inventory' },
+  'inventory:start':      { feature: 'inventory' },
+  'inventory:count':      { feature: 'inventory' },
+  'inventory:removeLine': { feature: 'inventory' },
+  'inventory:validate':   { feature: 'inventory' },
+  'inventory:cancel':     { feature: 'inventory' },
   'activity:getLog':      { feature: 'activityLog' },
   'activity:getStats':    { feature: 'activityLog' },
   'activity:clear':       { feature: 'activityLog' },
@@ -66,7 +74,7 @@ const STATUS_TTL_MS = 60 * 1000;
 
 // Actions qui modifient les données : après leur succès, les écrans ouverts
 // (ce poste et les Caisses reliées) sont prévenus pour se mettre à jour.
-const MUTATION = /^(create|update|delete|toggle|set|save|restore|clear|seed|import|cancel|revoke|reactivate|rename|mark|setup|activate|open|close|movement)/i;
+const MUTATION = /^(create|update|delete|toggle|set|save|restore|clear|seed|import|cancel|revoke|reactivate|rename|mark|setup|activate|open|close|movement|start|count|validate|remove)/i;
 function isMutation(channel) {
   const action = channel.split(':')[1] || '';
   return MUTATION.test(action) && channel !== 'station:setCurrentUser';

@@ -877,3 +877,22 @@
 .cash-amount__input:focus { border-color: var(--accent); }
 .cash-amount__input::-webkit-inner-spin-button, .cash-amount__input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .cash-amount__unit { flex-shrink: 0; font-size: 16px; font-weight: 700; color: var(--text-3); }
+
+/* Inventaire */
+.inv-start { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 40px 24px; text-align: center; }
+.inv-start p { margin: 0; max-width: 460px; color: var(--text-2); font-size: 14px; line-height: 1.6; }
+.inv-start__icon { color: var(--accent); }
+.inv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; padding: 14px 16px; }
+.inv-bar__scan { flex: 2; min-width: 220px; padding: 12px 14px; font-size: 16px; border: 2px dashed var(--accent); border-radius: var(--radius-sm); background: var(--bg-2); color: var(--text-1); font-family: 'JetBrains Mono', monospace; }
+.inv-bar__scan:focus { border-style: solid; outline: none; }
+.inv-bar__add, .inv-count {
+  padding: 10px 12px; background: var(--bg-2); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  color: var(--text-1); font-family: inherit; font-size: 14px; outline: none;
+}
+.inv-bar__add { flex: 1; min-width: 200px; }
+.inv-bar__add:focus, .inv-count:focus { border-color: var(--accent); }
+.inv-bar__stats { display: flex; gap: 16px; font-size: 13px; color: var(--text-2); }
+.inv-count { width: 90px; padding: 6px 10px; text-align: right; font-family: 'JetBrains Mono', monospace; }
+.inv-gap--neg { color: var(--danger); }
+.inv-gap--pos { color: var(--success); }
+.empty-row { text-align: center; color: var(--text-3); padding: 28px !important; }

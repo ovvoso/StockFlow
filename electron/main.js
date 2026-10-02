@@ -110,6 +110,7 @@ async function startLocalEngine(station) {
 
   require('./handlers/auth')(guardedIpc, db, log, () => guardedIpc.status());
   require('./handlers/products')(guardedIpc, db, log);
+  require('./handlers/inventory')(guardedIpc, db, log);
   require('./handlers/clients')(guardedIpc, db, log);
   require('./handlers/suppliers')(guardedIpc, db, log);
   require('./handlers/purchases')(guardedIpc, db, log);

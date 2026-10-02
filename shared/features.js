@@ -7,6 +7,7 @@
 
 const FEATURES = {
   posMode:     { label: 'Mode Caisse : encaissement plein écran, moyens de paiement', minTier: 'pro' },
+  inventory:   { label: 'Inventaire physique par scan',            minTier: 'pro' },
   reports:     { label: 'Rapports (jour, mois, année)',            minTier: 'pro' },
   exports:     { label: 'Exports CSV, Excel et PDF',               minTier: 'pro' },
   promotions:  { label: 'Promotions',                              minTier: 'pro' },

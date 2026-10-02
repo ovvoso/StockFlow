@@ -25,6 +25,7 @@ import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 import ProductsPage from './pages/ProductsPage';
 import SalesPage from './pages/SalesPage';
+import InventoryPage from './pages/InventoryPage';
 import PromotionsPage from './pages/PromotionsPage';
 import ClientsPage from './pages/ClientsPage';
 import SuppliersPage from './pages/SuppliersPage';
@@ -102,6 +103,7 @@ function AppLayout({ onLock }) {
   const pages = {
     dashboard:  <DashboardPage  showToast={showToast} {...storeProps} />,
     products:   <ProductsPage   showToast={showToast} />,
+    inventory:  <InventoryPage  showToast={showToast} />,
     sales:      <SalesPage      showToast={showToast} {...storeProps} />,
     promotions: <PromotionsPage showToast={showToast} />,
     purchases:  <PurchasesPage  showToast={showToast} {...storeProps} />,
