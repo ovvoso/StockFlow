@@ -1,5 +1,15 @@
 # Historique des versions — StockFlow
 
+## 3.5.0 — 2026-10-10
+
+### Nouveautés
+
+- Journal d'activité élargi, par poste et en détail
+
+### Corrections
+
+- Promotions enregistrées au prix affiché en caisse
+
 ## 3.4.1 — 2026-10-10
 
 ### Corrections
