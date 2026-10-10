@@ -8,12 +8,12 @@ module.exports = function register(ipcMain, db, log) {
   ipcMain.handle('inventory:removeLine', (_e, id, productId) => db.removeInventoryLine(id, productId));
   ipcMain.handle('inventory:validate', (_e, id, userId) => {
     const r = db.validateInventory(id);
-    if (r.success) log('update', 'product', `Inventaire n°${id} validé : ${r.products} produits comptés, ${r.gaps} écart(s) corrigé(s)`, userId);
+    if (r.success) log('update', 'stock', `Inventaire n°${id} validé : ${r.products} produits comptés, ${r.gaps} écart(s) corrigé(s)`, userId, null, { entityType: 'inventory', entityId: id });
     return r;
   });
   ipcMain.handle('inventory:cancel', (_e, id, userId) => {
     const r = db.cancelInventory(id);
-    if (r.success) log('delete', 'product', `Inventaire n°${id} abandonné`, userId);
+    if (r.success) log('delete', 'stock', `Inventaire n°${id} abandonné`, userId);
     return r;
   });
 };

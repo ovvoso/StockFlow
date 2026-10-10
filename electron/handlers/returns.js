@@ -1,3 +1,5 @@
+const { formatMoney } = require('../../shared/currency');
+
 module.exports = function register(ipcMain, db, log) {
   ipcMain.handle('returns:getAll', (_e, f) => db.getReturns(f));
   ipcMain.handle('returns:getPaginated', (_e, f) => db.getReturnsPaginated(f));
@@ -7,7 +9,7 @@ module.exports = function register(ipcMain, db, log) {
     const r = db.createReturn(d);
     if (r.success) {
       const n = d.items?.length || 0;
-      log('create', 'return', `Retour #${r.id} sur vente #${d.sale_id} — ${n} produit(s) — ${Number(r.total).toLocaleString('fr-FR')} F avoir`, d.created_by);
+      log('create', 'return', `Retour #${r.id} sur vente #${d.sale_id} — ${n} produit(s) — ${formatMoney(r.total, db.getCompany().currency)} d'avoir`, d.created_by, null, { entityType: 'return', entityId: r.id });
     }
     return r;
   });

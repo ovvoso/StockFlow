@@ -13,6 +13,7 @@ const { createOfflineStore, REPLAY } = require('./offline');
 const QUEUED = new Set(['sales:create', 'cash:status', 'cash:open', 'cash:movement', 'cash:close']);
 
 const SYNC_MS = 5000;
+const PROMOS_MS = 60 * 1000;
 
 function startLinkedRegister(ipcMain, { station, app, receipt }) {
   const pairing = station.getPairing();
@@ -75,12 +76,18 @@ function startLinkedRegister(ipcMain, { station, app, receipt }) {
 
   // Envoi des ventes faites hors ligne dès que le Poste principal répond, dans l'ordre.
   let syncing = false;
+  let promosAt = 0;
   async function sync() {
     if (syncing) return;
     syncing = true;
     try {
       if (!offline.pending() && !online) {
         await client.rpc(pairing, version, 'station:dataVersion', [], currentUser).then(() => { online = true; }, () => {});
+      }
+      // Promotions du jour gardées à jour, pour les appliquer aussi hors ligne.
+      if (online && Date.now() - promosAt > PROMOS_MS) {
+        promosAt = Date.now();
+        await remote('promotions:getActive', []).catch(() => {});
       }
       for (let e = offline.next(); e; e = offline.next()) {
         let r;

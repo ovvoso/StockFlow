@@ -196,10 +196,11 @@ contextBridge.exposeInMainWorld('api', {
     annual:  (p) => ipcRenderer.invoke('reports:annual',  p),
   },
   activity: {
-    log:      (action, cat, details, uid, uname) => ipcRenderer.invoke('activity:log', action, cat, details, uid, uname),
     getLog:   (filters) => ipcRenderer.invoke('activity:getLog', filters),
-    getStats: () => ipcRenderer.invoke('activity:getStats'),
-    clear:    (beforeDate) => ipcRenderer.invoke('activity:clear', beforeDate),
+    getStats: (filters) => ipcRenderer.invoke('activity:getStats', filters),
+    detail:   (id) => ipcRenderer.invoke('activity:detail', id),
+    session:  (event, username) => ipcRenderer.invoke('activity:session', event, username),
+    export:   (filters) => ipcRenderer.invoke('activity:export', filters),
   },
   drive: {
     status:         ()      => ipcRenderer.invoke('drive:status'),

@@ -9,7 +9,11 @@ module.exports = function register(ipcMain, db, log, getLicenseStatus) {
   ipcMain.handle('auth:login', (_e, u, p) => {
     const r = db.login(u, p);
     if (r.success) log('login', 'auth', `Connexion de "${r.user.username}"`, r.user.id, r.user.username);
-    else log('login_fail', 'auth', `Tentative échouée pour "${u}"`);
+    else {
+      // 3 échecs d'affilée ou plus : à surveiller (mot de passe deviné, compte partagé…).
+      const n = db.recentLoginFailures(String(u || '')) + 1;
+      log('login_fail', 'auth', `Échec de connexion pour "${u}"${n > 1 ? ` (${n} essais d'affilée)` : ''}`, null, String(u || ''), { alert: n >= 3 });
+    }
     return r;
   });
   ipcMain.handle('auth:createUser', (_e, u, p, r) => {
@@ -33,7 +37,9 @@ module.exports = function register(ipcMain, db, log, getLicenseStatus) {
     const res = db.toggleUserActive(id);
     if (res.success) {
       const u = db.getAllUsers().find(x => x.id === id);
-      log('update', 'user', `Compte "${u?.username}" ${res.active ? 'activé' : 'désactivé'}`);
+      log('update', 'user', `Compte "${u?.username}" ${res.active ? 'activé' : 'désactivé'}`, null, null, {
+        meta: { changes: [{ label: 'Compte', before: res.active ? 'désactivé' : 'actif', after: res.active ? 'actif' : 'désactivé' }] },
+      });
     }
     return res;
   });

@@ -13,9 +13,10 @@ export function AuthProvider({ children }) {
     return r;
   }, []);
   const logout = useCallback(() => {
+    if (user) window.api.activity.session('logout', user.username).catch(() => {});
     setUser(null);
     window.api.station.setCurrentUser(null).catch(() => {});
-  }, []);
+  }, [user]);
   const isSuperAdmin = user?.role === 'superadmin';
   const isAdmin = user?.role === 'admin' || isSuperAdmin;
   const isUser = user?.role === 'user';

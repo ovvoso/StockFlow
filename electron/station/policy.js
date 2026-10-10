@@ -13,6 +13,7 @@ const REGISTER_CHANNELS = new Set([
   'register:get',
   'auth:login',
   'auth:verifyPassword',
+  'activity:session',
   'products:getAll',
   'products:getByBarcode',
   'products:getChanges',

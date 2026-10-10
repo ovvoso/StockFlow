@@ -69,6 +69,12 @@ function RegisterCard({ code, name, status, user, sales, revenue, lastSale, acti
   );
 }
 
+// Journal filtré sur une caisse (lu par l'écran Journal à son ouverture).
+function openJournal(code) {
+  try { sessionStorage.setItem('stockflow:journal-station', code); } catch { /* rien */ }
+  window.dispatchEvent(new CustomEvent('stockflow:navigate', { detail: 'activity' }));
+}
+
 export default function RegistersPage({ showToast }) {
   const { isSuperAdmin, user } = useAuth();
   const included = useFeature('linkedRegisters');
@@ -217,6 +223,7 @@ export default function RegistersPage({ showToast }) {
               user={r.online ? r.last_user : null}
               sales={r.sales_today} revenue={r.revenue_today} lastSale={r.last_sale_at}
               actions={isSuperAdmin ? [
+                { label: "Voir l'activité", run: () => openJournal(r.code) },
                 { label: 'Renommer', run: () => setRenaming({ code: r.code, name: r.name }) },
                 r.revoked_at
                   ? { label: 'Réactiver', run: () => reactivate(r) }

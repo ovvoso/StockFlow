@@ -16,6 +16,7 @@ const path = require('path');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const { normalizeBarcode } = require('../../shared/barcode');
+const { pickPromotion, discountedPrice } = require('../../shared/promotions');
 
 // Réponses gardées telles quelles (clé = canal, ou canal + premier argument).
 const CACHED = new Set([
@@ -148,7 +149,8 @@ function createOfflineStore(dir) {
     for (const it of d.items || []) {
       const p = cache.products.find((x) => x.id === it.product_id);
       if (!p) return { success: false, error: `Produit ID ${it.product_id} introuvable` };
-      const unit = tvaEnabled && tvaRate > 0 && p.tax_mode === 'ht' ? Math.round(p.price * (1 + tvaRate / 100)) : p.price;
+      const base = discountedPrice(p.price, pickPromotion(p, cache.responses['promotions:getActive']));
+      const unit = tvaEnabled && tvaRate > 0 && p.tax_mode === 'ht' ? Math.round(base * (1 + tvaRate / 100)) : base;
       subtotal += unit * it.quantity;
       items.push({ product_id: p.id, product_name: p.name, tax_mode: p.tax_mode, quantity: it.quantity, unit_price: unit });
     }
@@ -171,7 +173,9 @@ function createOfflineStore(dir) {
       cache.dirty = [p.id, ...cache.dirty.filter((id) => id !== p.id)];
     }
     addSale(d.created_by, d.payment_method, total);
-    const entry = enqueue('sale', { ...d, ticket_seq: cache.lastTicketSeq, date: nowSql() });
+    // Prix encaissés transmis tels quels : le Poste principal enregistre ce que le client a payé.
+    const charged = items.map(({ product_id, quantity, unit_price }) => ({ product_id, quantity, unit_price }));
+    const entry = enqueue('sale', { ...d, items: charged, ticket_seq: cache.lastTicketSeq, date: nowSql() });
     Object.assign(entry, { items, subtotal, discountAmount, total });
     saveOutbox();
     saveCache();
@@ -277,7 +281,13 @@ function createOfflineStore(dir) {
         const code = normalizeBarcode(args[0]);
         return cache.products.find((p) => p.barcode && normalizeBarcode(p.barcode) === code) || null;
       },
-      'promotions:getForProduct': () => null,
+      'promotions:getForProduct': () => {
+        const product = cache.products.find((p) => p.id === args[0]);
+        const promo = product && pickPromotion(product, cache.responses['promotions:getActive']);
+        if (!promo) return null;
+        const price = discountedPrice(product.price, promo);
+        return { ...promo, original_price: product.price, discounted_price: price, savings: product.price - price };
+      },
     }[channel];
     if (local) return { found: true, value: local() };
     const k = key(channel, args);

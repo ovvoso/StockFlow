@@ -37,7 +37,10 @@ function registerCommon(ipcMain, { station, app }) {
 
   ipcMain.handle('station:discover', () => client.discover());
   // Sur une Caisse reliée, ce canal est fourni par linkedRegister (caissier transmis).
-  if (station.getRole() !== 'register') ipcMain.handle('station:setCurrentUser', () => {});
+  // Utilisateur connecté sur ce poste : nommé dans le Journal pour ses actions.
+  if (station.getRole() !== 'register') {
+    ipcMain.handle('station:setCurrentUser', (_e, username) => require('../activity/context').setLocalUser(username));
+  }
 
   ipcMain.handle('station:pair', async (_e, { host, port, code, name }) => {
     try {
@@ -98,7 +101,7 @@ function registerPrincipal(guardedIpc, { db, log, station, app }) {
     station.setRole(role);
     if (role === 'principal') ensureServer().start();
     else server?.stop();
-    log('update', 'settings', `Rôle du poste : ${role === 'principal' ? 'Poste principal' : 'Poste unique'}`);
+    log('update', 'station', `Rôle du poste : ${role === 'principal' ? 'Poste principal' : 'Poste unique'}`);
     return { success: true };
   });
 
@@ -118,7 +121,7 @@ function registerPrincipal(guardedIpc, { db, log, station, app }) {
     });
     if (pick.canceled || !pick.filePaths?.length) return { success: false, canceled: true };
     const r = await updates.publish(pick.filePaths[0], app.getVersion());
-    if (r.success) log('update', 'settings', `Mise à jour ${r.update.version} déposée pour les caisses`);
+    if (r.success) log('update', 'station', `Mise à jour ${r.update.version} déposée pour les caisses`);
     return r;
   });
   guardedIpc.handle('station:cancelPairing', () => { server?.cancelPairing(); return { success: true }; });
@@ -130,13 +133,17 @@ function registerPrincipal(guardedIpc, { db, log, station, app }) {
       return { success: false, error: `Votre licence permet ${max} caisse(s) reliée(s). Révoquez-en une avant d'en réactiver une autre.` };
     }
     const r = db.reactivateLinkedRegister(code);
-    if (r.success) log('update', 'settings', `Caisse reliée ${code} réactivée`);
+    if (r.success) log('update', 'station', `Caisse reliée ${code} réactivée`);
     return r;
   });
-  guardedIpc.handle('station:renameRegister', (_e, code, name) => db.renameLinkedRegister(code, name));
+  guardedIpc.handle('station:renameRegister', (_e, code, name) => {
+    const r = db.renameLinkedRegister(code, name);
+    if (r?.success !== false) log('update', 'station', `Caisse reliée ${code} renommée « ${name} »`);
+    return r;
+  });
   guardedIpc.handle('station:revokeRegister', (_e, code) => {
     const r = db.revokeLinkedRegister(code);
-    if (r.success) log('delete', 'settings', `Caisse reliée ${code} révoquée`);
+    if (r.success) log('delete', 'station', `Caisse reliée ${code} révoquée`, null, null, { alert: true });
     return r;
   });
 }
