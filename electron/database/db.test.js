@@ -337,3 +337,25 @@ test('inventaire : scans comptés, validation qui aligne le stock et garde les �
   assert.equal(db.listInventories()[0].gaps, 1);
   db.closeDb();
 });
+
+test('promotion : le prix affiché par la caisse est celui enregistré', async () => {
+  freshDir();
+  const db = freshDb();
+  await db.initialize();
+  db.createProduct({ name: 'Savon', price: 1000, quantity: 20 });
+  const savon = db.getAllProducts().find((p) => p.name === 'Savon');
+  db.createPromotion({ name: 'Soldes', type: 'percent', value: 20, scope: 'product', product_id: savon.id });
+
+  assert.equal(db.getPromotionForProduct(savon.id).discounted_price, 800);
+  const promo = db.createSale({ items: [{ product_id: savon.id, quantity: 2 }] }, { applyPromotions: true });
+  assert.equal(promo.total, 1600, 'remise appliquée à l\'enregistrement');
+  assert.equal(db.getSaleItems(promo.id)[0].unit_price, 800);
+
+  const sansLicence = db.createSale({ items: [{ product_id: savon.id, quantity: 1 }] }, { applyPromotions: false });
+  assert.equal(sansLicence.total, 1000, 'licence sans promotions : prix normal');
+
+  const horsLigne = db.createSale({ items: [{ product_id: savon.id, quantity: 1, unit_price: 850 }] },
+    { applyPromotions: true, offline: { uid: 'u-promo-1', ticketSeq: 99, date: '2026-10-10 09:00:00' } });
+  assert.equal(horsLigne.total, 850, 'vente hors ligne : prix déjà encaissé conservé');
+  db.closeDb();
+});

@@ -41,7 +41,7 @@ function getSaleItems(saleId) {
  * ({ uid, ticketSeq, date }). Elle a déjà eu lieu : jamais refusée pour le stock,
  * gardée avec son numéro de ticket et son heure, et jamais enregistrée deux fois.
  */
-function createSale({ client_id, items, created_by, discount_type, discount_value, store_id, payment_method, payment_ref, require_session }, { registerCode: fromRegister, offline } = {}) {
+function createSale({ client_id, items, created_by, discount_type, discount_value, store_id, payment_method, payment_ref, require_session }, { registerCode: fromRegister, offline, applyPromotions = false } = {}) {
   const db = getDb();
   if (offline?.uid) {
     const known = queryOne('SELECT id, register_code, ticket_seq, total FROM sales WHERE client_uid = ?', [offline.uid]);
@@ -62,13 +62,20 @@ function createSale({ client_id, items, created_by, discount_type, discount_valu
       return { success: false, error: `Stock insuffisant pour "${p.name}" (dispo: ${p.quantity})` };
   }
 
+  // Promotion du jour (licence qui l'inclut), puis passage HT → TTC : le prix
+  // enregistré est celui affiché par la caisse.
+  const { pickPromotion, discountedPrice } = require('../../shared/promotions');
+  const promotions = applyPromotions ? require('./promotions').getActivePromotions() : [];
   let subtotal = 0;
   const enriched = items.map(item => {
     const p = queryOne('SELECT * FROM products WHERE id = ?', [item.product_id]);
-    // HT → TTC conversion: store TTC in sale_items for consistent reporting
-    const unit_price = (tvaEnabled && tvaRate > 0 && p.tax_mode === 'ht')
-      ? Math.round(p.price * (1 + tvaRate / 100))
-      : p.price;
+    const base = discountedPrice(p.price, pickPromotion(p, promotions));
+    const computed = (tvaEnabled && tvaRate > 0 && p.tax_mode === 'ht')
+      ? Math.round(base * (1 + tvaRate / 100))
+      : base;
+    // Vente hors ligne : le prix est celui déjà encaissé par la caisse.
+    const charged = Number(item.unit_price);
+    const unit_price = offline && Number.isFinite(charged) && charged >= 0 ? charged : computed;
     subtotal += unit_price * item.quantity;
     return { ...item, unit_price };
   });
