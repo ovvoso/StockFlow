@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Factory, KeyRound, List, Package, Receipt, Settings, Tag, Truck, UserCog, Users } from 'lucide-react';
+import { Cpu, Factory, KeyRound, List, Package, Receipt, Settings, Tag, Truck, UserCog, Users } from 'lucide-react';
 import ConfirmModal from '../components/ConfirmModal';
 import { useAuth } from '../context/AuthContext';
 import { useConfirm } from '../hooks/useConfirm';
@@ -16,7 +16,7 @@ const CATEGORIES = [
   { value: 'supplier', label: 'Fournisseurs',  icon: Factory },
   { value: 'user',     label: 'Utilisateurs',  icon: UserCog },
   { value: 'settings', label: 'Paramètres',    icon: Settings },
-  { value: 'system',   label: 'Système',       icon: '⊡' },
+  { value: 'system',   label: 'Système',       icon: Cpu },
 ];
 
 const ACTION_STYLES = {
