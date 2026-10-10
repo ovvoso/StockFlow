@@ -55,11 +55,13 @@ function createSale({ client_id, items, created_by, discount_type, discount_valu
   // caisse avec l'article en main, c'est le stock du logiciel qui est faux. La vente
   // passe et une alerte « stock incohérent » est créée (voir notifications.js).
   const sellBeyondStock = !!offline || getSetting('sell_beyond_stock') !== '0';
+  const beyondStock = []; // produits vendus au-delà du stock affiché (Journal : à surveiller)
   for (const item of items) {
     const p = queryOne('SELECT * FROM products WHERE id = ?', [item.product_id]);
     if (!p) return { success: false, error: `Produit ID ${item.product_id} introuvable` };
     if (p.quantity < item.quantity && !sellBeyondStock)
       return { success: false, error: `Stock insuffisant pour "${p.name}" (dispo: ${p.quantity})` };
+    if (p.quantity < item.quantity) beyondStock.push(p.name);
   }
 
   // Promotion du jour (licence qui l'inclut), puis passage HT → TTC : le prix
@@ -124,7 +126,7 @@ function createSale({ client_id, items, created_by, discount_type, discount_valu
       [item.quantity, item.product_id]);
   }
   save();
-  return { success: true, id: saleId, total, subtotal, discountAmount, register_code: registerCode, ticket_seq: ticketSeq };
+  return { success: true, id: saleId, total, subtotal, discountAmount, register_code: registerCode, ticket_seq: ticketSeq, beyondStock };
 }
 
 function deleteSale(id) {

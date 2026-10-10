@@ -359,3 +359,45 @@ test('promotion : le prix affiché par la caisse est celui enregistré', async (
   assert.equal(horsLigne.total, 850, 'vente hors ligne : prix déjà encaissé conservé');
   db.closeDb();
 });
+
+test('journal : poste, origine hors ligne, alertes et détail d\'une vente', async () => {
+  freshDir();
+  const db = freshDb();
+  await db.initialize();
+  const { runInContext, contextFor } = require('../activity/context');
+  db.createProduct({ name: 'Lait', price: 500, quantity: 10 });
+  const lait = db.getAllProducts().find((p) => p.name === 'Lait');
+
+  // Action d'une Caisse reliée, faite hors ligne puis reçue.
+  const evt = { stationRegister: { code: 'C2', name: 'Caisse 2' }, stationUser: 'awa' };
+  runInContext(contextFor('sales:createOffline', evt), () => {
+    const r = db.createSale({ items: [{ product_id: lait.id, quantity: 1 }] });
+    db.logActivity('create', 'sale', 'Vente C2', null, null, { entityType: 'sale', entityId: r.id });
+  });
+  // Action du Poste principal.
+  db.logActivity('update', 'product', 'Prix modifié', null, 'gerant', { alert: true, meta: { changes: [{ label: 'Prix', before: 500, after: 600 }] } });
+
+  const { logs } = db.getActivityLog({});
+  const vente = logs.find((l) => l.details === 'Vente C2');
+  assert.deepEqual([vente.station_code, vente.username, vente.origin], ['C2', 'awa', 'offline']);
+  assert.equal(logs.find((l) => l.details === 'Prix modifié').station_name, 'Poste principal');
+
+  assert.equal(db.getActivityLog({ station: 'C2' }).total, 1, 'filtre par poste');
+  assert.equal(db.getActivityLog({ alertOnly: true }).total, 1, 'filtre « à surveiller »');
+  assert.equal(db.getActivityLog({ group: 'product' }).total, 1, 'filtre par type');
+  const stats = db.getActivityStats({});
+  assert.deepEqual(stats.stations.map((s) => s.code).sort(), ['C1', 'C2']);
+  assert.equal(stats.alerts, 1);
+
+  const detail = db.getActivityDetail(vente.id);
+  assert.equal(detail.entity.items[0].product_id, lait.id, 'détail : le ticket et ses lignes');
+  assert.deepEqual(db.getActivityDetail(logs.find((l) => l.alert).id).entry.meta.changes[0], { label: 'Prix', before: 500, after: 600 });
+  assert.match(db.exportActivityCsv({}), /"Caisse 2";"awa"/);
+
+  // Échecs de connexion d'affilée.
+  for (let i = 0; i < 3; i++) db.logActivity('login_fail', 'auth', 'x', null, 'ibrahima');
+  assert.equal(db.recentLoginFailures('ibrahima'), 3);
+  db.logActivity('login', 'auth', 'ok', null, 'ibrahima');
+  assert.equal(db.recentLoginFailures('ibrahima'), 0, 'remis à zéro par une connexion réussie');
+  db.closeDb();
+});

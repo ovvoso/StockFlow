@@ -43,7 +43,8 @@ const RESERVED = {
   'inventory:cancel':     { feature: 'inventory' },
   'activity:getLog':      { feature: 'activityLog' },
   'activity:getStats':    { feature: 'activityLog' },
-  'activity:clear':       { feature: 'activityLog' },
+  'activity:detail':      { feature: 'activityLog' },
+  'activity:export':      { feature: 'exports' },
   // Argent en caisse (Entreprise). Le Mode Caisse demande l'état de la session à
   // l'ouverture : réponse neutre, sans session, pour les autres licences.
   'cash:status':          { feature: 'cashSessions', fallback: () => ({ session: null, lastFloat: 0, unavailable: true }) },
@@ -75,6 +76,7 @@ const RESERVED = {
 };
 
 const STATUS_TTL_MS = 60 * 1000;
+const { contextFor, runInContext } = require('../activity/context');
 
 // Actions qui modifient les données : après leur succès, les écrans ouverts
 // (ce poste et les Caisses reliées) sont prévenus pour se mettre à jour.
@@ -106,7 +108,9 @@ function createGuardedIpc(ipcMain, licenseService, { getDefaultStoreId = () => n
   }
 
   return {
-    handle(channel, fn) {
+    handle(channel, handler) {
+      // Chaque action s'exécute dans son contexte (poste, utilisateur) : le Journal le lit.
+      const fn = (event, ...args) => runInContext(contextFor(channel, event), () => handler(event, ...args));
       // Signale les modifications réussies (voir MUTATION).
       const notifying = isMutation(channel)
         ? async (event, ...args) => {

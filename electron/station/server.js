@@ -96,7 +96,7 @@ function createPrincipalServer({ db, guardedIpc, certDir, appVersion, log = () =
     const token = P.newToken();
     const reg = db.createLinkedRegister({ name: body.name, machineId: body.machineId, tokenHash: P.hashToken(token) });
     lastPaired = { code: reg.code, name: reg.name, at: Date.now() };
-    log('create', 'settings', `Caisse reliée ${reg.code} « ${reg.name} » appairée`);
+    log('create', 'station', `Caisse reliée ${reg.code} « ${reg.name} » appairée`);
     return send(res, 200, {
       register: { code: reg.code, name: reg.name },
       principalName: principalName(),
@@ -156,7 +156,7 @@ function createPrincipalServer({ db, guardedIpc, certDir, appVersion, log = () =
     }
 
     try {
-      const result = await guardedIpc.invoke(channel, { stationRegister: { code: reg.code, name: reg.name } }, ...args);
+      const result = await guardedIpc.invoke(channel, { stationRegister: { code: reg.code, name: reg.name }, stationUser: user }, ...args);
       if (isLogin) limiter.record(limitKey, result?.success === true);
       return send(res, 200, { result: result === undefined ? null : result });
     } catch (err) {

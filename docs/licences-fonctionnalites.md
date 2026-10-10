@@ -33,11 +33,13 @@ Référence de ce que débloque chaque type de licence. Vocabulaire : voir [CONT
 | `reports` | Rapports (jour, mois, année) | — | ✅ | ✅ |
 | `exports` | Exports CSV, Excel et PDF | — | ✅ | ✅ |
 | `promotions` | Promotions | — | ✅ | ✅ |
-| `activityLog` | Journal d'activité | — | ✅ | ✅ |
+| `activityLog` | Journal d'activité (par poste, détail, « à surveiller ») | — | ✅ | ✅ |
 | `driveBackup` | Sauvegarde Google Drive | — | ✅ | ✅ |
 | `multiStore` | Multi-boutiques | — | — | ✅ |
 | `linkedRegisters` | Caisses reliées à un Poste principal | — | — | ✅ |
 | `cashSessions` | Argent en caisse : fond de caisse, espèces, clôture, ticket Z | — | — | ✅ |
+
+Le Journal d'activité est toujours enregistré, quelle que soit la licence ; seule sa consultation est réservée. Son export CSV relève des Exports.
 
 Argent en caisse comprend aussi l'onglet Rapports › Clôtures (écarts de caisse) et ses réglages (seuil d'alerte).
 

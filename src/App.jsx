@@ -137,6 +137,13 @@ function AppLayout({ onLock }) {
     if (posMode && !allowed('pos')) setPosMode(false);
   });
 
+  // Navigation demandée par un écran (ex. Caisses → Journal filtré sur une caisse).
+  useEffect(() => {
+    const onNav = (e) => handleNavigate(e.detail);
+    window.addEventListener('stockflow:navigate', onNav);
+    return () => window.removeEventListener('stockflow:navigate', onNav);
+  });
+
   function handleNavigate(p) {
     if (!allowed(p)) return;
     if (p === 'pos') { setPosMode(true); return; }
@@ -211,6 +218,14 @@ function AuthGate() {
   }, []);
 
   const { locked, lockedManually, lockNow, unlock } = useInactivityLock(!!user, lockMinutes * 60 * 1000);
+
+  // Journal : verrouillage et déverrouillage de la session (ce poste ou une caisse).
+  const wasLocked = useRef(false);
+  useEffect(() => {
+    if (!user || locked === wasLocked.current) return;
+    wasLocked.current = locked;
+    window.api.activity.session(locked ? 'lock' : 'unlock', user.username).catch(() => {});
+  }, [locked, user]);
 
   // Ctrl+L : verrouiller tout de suite (ex. caissier qui s'absente).
   useEffect(() => {

@@ -11,7 +11,7 @@ const FEATURES = {
   reports:     { label: 'Rapports (jour, mois, année)',            minTier: 'pro' },
   exports:     { label: 'Exports CSV, Excel et PDF',               minTier: 'pro' },
   promotions:  { label: 'Promotions',                              minTier: 'pro' },
-  activityLog: { label: "Journal d'activité",                      minTier: 'pro' },
+  activityLog: { label: "Journal d'activité (par poste, détail, « à surveiller »)",                      minTier: 'pro' },
   driveBackup: { label: 'Sauvegarde Google Drive',                 minTier: 'pro' },
   multiStore:  { label: 'Multi-boutiques',                         minTier: 'entreprise' },
   linkedRegisters: { label: 'Caisses reliées à un Poste principal', minTier: 'entreprise' },

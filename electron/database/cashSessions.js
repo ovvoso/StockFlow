@@ -58,7 +58,7 @@ function addCashMovement({ registerCode, userId, cashierId, type, amount, reason
   if (!session) return { success: false, error: 'Aucune caisse ouverte sur ce poste.' };
   run("INSERT INTO cash_movements (session_id, type, amount, reason, user_id, created_at, client_uid) VALUES (?, ?, ?, ?, ?, COALESCE(?, datetime('now')), ?)",
     [session.id, type, value, why.slice(0, 120), userId, offline?.at || null, offline?.uid || null]);
-  return { success: true };
+  return { success: true, sessionId: session.id };
 }
 
 /** Chiffres d'une session : ventes par moyen de paiement, mouvements, espèces attendues. */
@@ -139,7 +139,12 @@ function listCashSessions({ from, to, registerCode, userId } = {}) {
     ORDER BY s.closed_at DESC LIMIT 500`, params);
 }
 
+/** Une session (attendu, compté, écart) : Journal, détail d'une clôture. */
+function getCashSession(id) {
+  return queryOne('SELECT * FROM cash_sessions WHERE id = ?', [id]);
+}
+
 module.exports = {
   PAYMENT_METHODS, getOpenSession, lastOpeningFloat, openSession, addCashMovement,
-  sessionFigures, closeSession, listCashSessions,
+  sessionFigures, closeSession, listCashSessions, getCashSession,
 };

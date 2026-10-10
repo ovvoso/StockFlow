@@ -44,6 +44,14 @@ _Avoid_: fraude, manipulation de date
 
 ### Accès
 
+**Journal d'activité**:
+Trace de ce qui a été fait, par qui, quand et depuis quel poste (Poste principal ou Caisse reliée), y compris les opérations faites hors ligne. Il ne s'efface pas : au-delà d'un an, il est archivé.
+_Avoid_: historique, logs, audit
+
+**À surveiller**:
+Marque d'une entrée du Journal d'activité qui demande l'attention du gérant (échecs de connexion répétés, vente annulée, écart de caisse, sortie d'espèces, vente au-delà du stock, changement de prix, opération hors ligne refusée, caisse révoquée).
+_Avoid_: alerte, suspect, anomalie
+
 **Verrou d'inactivité**:
 Blocage de la session après une période sans activité ; l'utilisateur connecté retape son mot de passe pour reprendre.
 _Avoid_: écran de verrouillage (ambigu avec licence expirée), mise en veille

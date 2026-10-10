@@ -406,6 +406,16 @@ function migrate() {
   if (!hasCol('users', 'email_verified'))
     db.run('ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0');
 
+  // Journal élargi : poste, origine (en ligne / hors ligne), objet concerné,
+  // détails structurés (avant / après…) et « à surveiller ».
+  for (const [col, def] of [['station_code', 'TEXT'], ['station_name', 'TEXT'], ['origin', "TEXT DEFAULT 'online'"],
+    ['entity_type', 'TEXT'], ['entity_id', 'TEXT'], ['meta', 'TEXT'], ['alert', 'INTEGER NOT NULL DEFAULT 0']]) {
+    if (!hasCol('activity_log', col)) db.run(`ALTER TABLE activity_log ADD COLUMN ${col} ${def}`);
+  }
+  db.run('CREATE INDEX IF NOT EXISTS idx_activity_station ON activity_log(station_code)');
+  db.run('CREATE INDEX IF NOT EXISTS idx_activity_alert ON activity_log(alert)');
+  db.run('CREATE INDEX IF NOT EXISTS idx_activity_username ON activity_log(username)');
+
   // Lignes de vente, d'achat et de retour : jointures des rapports et des fiches.
   db.run('CREATE INDEX IF NOT EXISTS idx_sale_items_sale ON sale_items(sale_id)');
   db.run('CREATE INDEX IF NOT EXISTS idx_sale_items_product ON sale_items(product_id)');

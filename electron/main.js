@@ -58,8 +58,9 @@ function createWindow() {
   mainWindow.on('closed', () => { mainWindow = null; });
 }
 
-function log(action, category, details, userId, username) {
-  db.logActivity(action, category, details, userId, username);
+// extra : objet concerné, détails (avant / après…) et « à surveiller » (Journal).
+function log(action, category, details, userId, username, extra) {
+  db.logActivity(action, category, details, userId, username, extra);
 }
 
 // ── Poste unique / Poste principal : moteur et base locaux ──────────────────
