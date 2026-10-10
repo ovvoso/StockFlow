@@ -1,5 +1,11 @@
 # Historique des versions — StockFlow
 
+## 3.4.1 — 2026-10-10
+
+### Corrections
+
+- Page Journal noire (icône de la catégorie Système)
+
 ## 3.4.0 — 2026-10-02
 
 ### Nouveautés
