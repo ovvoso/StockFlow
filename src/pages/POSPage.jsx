@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { FileText, Printer, ShoppingCart, Wifi, WifiOff } from 'lucide-react';
+import { FileText, HardDrive, Printer, ShoppingCart, Wifi, WifiOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import AppLogo from '../components/AppLogo';
 import { money, currencySymbol } from '../utils/money';
@@ -9,6 +9,7 @@ import { useDataRefresh } from '../context/DataRefreshContext';
 import { useStation } from '../context/StationContext';
 import { useFeature } from '../context/LicenseContext';
 import UpgradeModal, { TierBadge } from '../components/license/UpgradeModal';
+import RegisterStationDialog from '../components/RegisterStationDialog';
 import { OpeningDialog, ClosingDialog, MovementDialog } from '../components/cash/CashDialogs';
 import useBarcodeScanner from '../hooks/useBarcodeScanner';
 import { normalizeBarcode } from '../../shared/barcode';
@@ -23,6 +24,7 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
   // Argent en caisse (fond, espèces, clôture) : licence Entreprise uniquement.
   const cashSessions = useFeature('cashSessions');
   const [upgrade, setUpgrade] = useState(false);
+  const [stationOpen, setStationOpen] = useState(false);
   const [lastFloat, setLastFloat] = useState(0);
   const [cashDialog, setCashDialog] = useState(null); // 'open' | 'close' | 'movement'
   const [paymentMethod, setPaymentMethod] = useState('cash');
@@ -94,7 +96,7 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
     if (barcodeRef.current) barcodeRef.current.focus();
   }, []);
 
-  useBarcodeScanner((code) => scanCode(code), { enabled: !cashDialog && !upgrade });
+  useBarcodeScanner((code) => scanCode(code), { enabled: !cashDialog && !upgrade && !stationOpen });
 
   // Après un clic (quantité, catégorie, produit…), le curseur revient dans le champ de scan.
   function refocusScan(e) {
@@ -348,6 +350,11 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
           <button className="pos-header__exit pos-header__lock" onClick={onLock} title="Verrouiller (Ctrl+L)" aria-label="Verrouiller la session">
             <LockIcon />
           </button>
+          {link && isAdmin && (
+            <button className="pos-header__exit" onClick={() => setStationOpen(true)} title="Ce poste" aria-label="Ce poste">
+              <HardDrive size={16} aria-hidden="true" />
+            </button>
+          )}
           <span className="pos-header__title"><AppLogo size={24} className="pos-header__logo" /> StockFlow Caisse</span>
         </div>
         <div className="pos-header__center">
@@ -600,6 +607,7 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
         </div>
       </div>
       {upgrade && <UpgradeModal featureKey="cashSessions" onClose={() => setUpgrade(false)} />}
+      {stationOpen && <RegisterStationDialog onClose={() => setStationOpen(false)} />}
       {cashDialog === 'open' && (
         <OpeningDialog
           userId={user?.id} lastFloat={lastFloat}

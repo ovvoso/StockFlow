@@ -136,6 +136,12 @@ function createPrincipalServer({ db, guardedIpc, certDir, appVersion, log = () =
     }
 
     const { channel, args = [] } = await readJson(req);
+    // La caisse repart de zéro (docs/adr/0005) : elle quitte ce Poste principal, sa place est libérée.
+    if (channel === 'station:leave') {
+      db.revokeLinkedRegister(reg.code);
+      log('delete', 'station', `Caisse reliée ${reg.code} « ${reg.name} » repartie de zéro : retirée de ce Poste principal`);
+      return send(res, 200, { result: { success: true } });
+    }
     if (!Array.isArray(args) || !isAllowed(channel, args)) {
       return send(res, 403, { error: 'Action non autorisée depuis une caisse.', code: 'NOT_ALLOWED' });
     }

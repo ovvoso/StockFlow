@@ -1038,3 +1038,10 @@
 .recovery-email__state--ok { color: var(--success); }
 .recovery-email__state--warn { color: var(--warning); }
 .recovery-email__state .btn { margin-left: auto; }
+
+/* Réinstallation d'une caisse : reprendre ou repartir de zéro */
+.reinstall-card { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; margin-bottom: 16px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-2); }
+.reinstall-card b { font-size: 16px; color: var(--text-1); }
+.reinstall-card span { font-size: 13px; color: var(--text-2); }
+.reinstall-fresh { margin-top: 14px; text-align: center; }
+.reinstall-fresh .lp-hint { margin-top: 6px; }

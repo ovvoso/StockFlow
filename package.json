@@ -11,7 +11,7 @@
     "build:react": "webpack --mode production --config webpack.config.js",
     "build": "node scripts/release.js --auto && npm run build:react && set CSC_IDENTITY_AUTO_DISCOVERY=false&& electron-builder --win --publish never",
     "pack": "electron-builder --dir",
-    "test": "node --test \"electron/license/*.test.js\" electron/station/station.test.js shared/barcode.test.js electron/auth/passwordReset.test.js shared/promotions.test.js && npm run test:db",
+    "test": "node --test \"electron/license/*.test.js\" electron/station/station.test.js shared/barcode.test.js electron/auth/passwordReset.test.js shared/promotions.test.js electron/installations.test.js && npm run test:db",
     "postinstall": "electron-builder install-app-deps",
     "test:db": "node scripts/test-db.js",
     "release": "node scripts/release.js"

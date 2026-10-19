@@ -114,6 +114,18 @@ _Avoid_: mode dégradé, vente différée
 Rattachement d'une Caisse reliée à un Poste principal au moyen d'un code temporaire affiché sur le Poste principal.
 _Avoid_: jumelage, connexion, enregistrement
 
+**Installation**:
+Ensemble des données de StockFlow propres à un rôle de poste sur un PC (base, rôle, licence, copie locale d'une caisse). Un PC peut garder une ancienne installation de côté ; une seule est active.
+_Avoid_: profil, session, instance
+
+**Repartir de zéro**:
+Pour une Caisse reliée, démarrer une Installation neuve en gardant l'ancienne de côté ; possible une seule fois par PC (par exemple pour devenir Poste principal).
+_Avoid_: réinitialiser, remettre à zéro, formater
+
+**Tout effacer et repartir à neuf**:
+Suppression de toutes les Installations d'un PC par le Super Admin, après une sauvegarde complète proposée ; seul moyen de changer de nouveau le rôle d'un poste.
+_Avoid_: formatage, purge, réinitialisation d'usine
+
 ### Stock
 
 **Inventaire**:

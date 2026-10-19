@@ -56,11 +56,6 @@ function registerCommon(ipcMain, { station, app }) {
     }
   });
 
-  ipcMain.handle('station:forgetPairing', () => {
-    if (station.getRole() !== 'register') return { success: false };
-    station.forgetPairing();
-    return { success: true };
-  });
 
   // Après un appairage ou un changement de rôle : redémarrage dans le nouveau rôle.
   ipcMain.handle('station:relaunch', () => { app.relaunch(); app.exit(0); });

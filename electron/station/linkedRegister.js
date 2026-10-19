@@ -136,7 +136,8 @@ function startLinkedRegister(ipcMain, { station, app, receipt }) {
       return { success: false, error: err.message };
     }
     const { spawn } = require('child_process');
-    spawn(dest, ['/S', '--force-run'], { detached: true, stdio: 'ignore' }).unref();
+    // --updated : mise à jour, pas réinstallation (pas de « Reprendre / Repartir de zéro »).
+    spawn(dest, ['/S', '--updated', '--force-run'], { detached: true, stdio: 'ignore' }).unref();
     setTimeout(() => app.quit(), 500);
     return { success: true };
   });

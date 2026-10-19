@@ -18,6 +18,24 @@ if (isDev && process.env.STOCKFLOW_USER_DATA) {
   app.setPath('userData', process.env.STOCKFLOW_USER_DATA);
 }
 
+// Installations de ce PC (docs/adr/0005) : chacune a son dossier, StockFlow
+// n'ouvre que l'active. Fait avant tout le reste (base, licence, rôle du poste).
+const { createInstallations } = require('./installations');
+const installations = createInstallations(app.getPath('userData'));
+if (installations.performPendingWipe()) console.log('[StockFlow] Toutes les données ont été effacées : nouvelle installation');
+app.setPath('userData', installations.activeDir());
+
+// Réinstallation manuelle : l'installateur laisse « installed.stamp » à côté de l'exe
+// (pas lors d'une mise à jour automatique). Une caisse demande alors
+// « Reprendre » ou « Repartir de zéro ».
+function readInstallStamp() {
+  if (isDev) return process.env.STOCKFLOW_INSTALL_STAMP || null;
+  try { return fs.statSync(path.join(path.dirname(process.execPath), 'installed.stamp')).mtime.toISOString(); } catch { return null; }
+}
+const installStamp = readInstallStamp();
+const reinstallPrompt = installations.reinstallPrompt(installStamp);
+if (!reinstallPrompt) installations.acknowledgeInstall(installStamp);
+
 // Identité Windows (regroupement + icône dans la barre des tâches). Doit
 // correspondre à l'appId défini dans package.json > build.
 const APP_USER_MODEL_ID = 'com.stockflow.app';
@@ -132,6 +150,7 @@ async function startLocalEngine(station) {
   require('./handlers/drive')(guardedIpc, db);
   // Poste principal : mise à disposition du moteur pour les Caisses reliées.
   require('./handlers/station').registerPrincipal(guardedIpc, { db, log, station, app, licenseService });
+  require('./handlers/installation').registerLocal(ipcMain, { app, db, installations });
 
   // Auto-backup Drive au démarrage (délai 8s pour laisser l'app charger)
   setTimeout(() => {
@@ -153,6 +172,7 @@ app.whenReady().then(async () => {
     station.setRole('single');
   }
   require('./handlers/station').registerCommon(ipcMain, { station, app });
+  require('./handlers/installation').registerCommon(ipcMain, { app, installations, station, installStamp, reinstallPrompt });
 
   if (station.getRole() === 'register' && station.getPairing()) {
     require('./station/linkedRegister').startLinkedRegister(ipcMain, { station, app, receipt });
