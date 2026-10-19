@@ -20,6 +20,13 @@ contextBridge.exposeInMainWorld('api', {
     listSessions: (f) => ipcRenderer.invoke('cash:listSessions', f),
     printZ:       (z, ctx) => ipcRenderer.invoke('receipt:printZ', z, ctx),
   },
+  installation: {
+    info:          () => ipcRenderer.invoke('installation:info'),
+    resume:        () => ipcRenderer.invoke('installation:resume'),
+    startFresh:    (opts) => ipcRenderer.invoke('installation:startFresh', opts),
+    pickBackupDir: () => ipcRenderer.invoke('installation:pickBackupDir'),
+    wipe:          (d) => ipcRenderer.invoke('installation:wipe', d),
+  },
   station: {
     get:            () => ipcRenderer.invoke('station:get'),
     getLocal:       (k) => ipcRenderer.invoke('station:getLocal', k),
@@ -28,7 +35,6 @@ contextBridge.exposeInMainWorld('api', {
     discover:       () => ipcRenderer.invoke('station:discover'),
     pair:           (d) => ipcRenderer.invoke('station:pair', d),
     relaunch:       () => ipcRenderer.invoke('station:relaunch'),
-    forgetPairing:  () => ipcRenderer.invoke('station:forgetPairing'),
     startPairing:   () => ipcRenderer.invoke('station:startPairing'),
     cancelPairing:  () => ipcRenderer.invoke('station:cancelPairing'),
     listRegisters:  () => ipcRenderer.invoke('station:listRegisters'),

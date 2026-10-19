@@ -17,6 +17,7 @@ import CompanySetupPage from './pages/CompanySetupPage';
 import RolePage from './pages/RolePage';
 import PairingPage from './pages/PairingPage';
 import LinkErrorPage from './pages/LinkErrorPage';
+import ReinstallPage from './pages/ReinstallPage';
 import { StationProvider, useStation } from './context/StationContext';
 import { DataRefreshProvider } from './context/DataRefreshContext';
 import { setCurrency } from './utils/money';
@@ -264,6 +265,7 @@ function AppRoot() {
   const [cguPrevious, setCguPrevious] = useState(null);
   const [station, setStation] = useState(null);
   const [linkError, setLinkError] = useState(null);
+  const [installation, setInstallation] = useState(null);
 
   // Caisse reliée : erreurs de liaison avec le Poste principal (docs/adr/0003).
   const LINK_CODES = ['PRINCIPAL_UNREACHABLE', 'REGISTER_REVOKED', 'VERSION_MISMATCH', 'FEATURE_REQUIRED'];
@@ -279,6 +281,9 @@ function AppRoot() {
   const checkAll = useCallback(async () => {
     const st = await window.api.station.get();
     setStation(st);
+    // Réinstallation manuelle d'une caisse : reprendre ou repartir de zéro (docs/adr/0005).
+    const inst = await window.api.installation.info();
+    if (inst.reinstallPrompt) { setInstallation(inst); setPhase('reinstall'); return; }
     if (!st.role) { setPhase('role'); return; }
     if (st.role === 'register') { await checkLinkedRegister(); return; }
 
@@ -354,6 +359,7 @@ function AppRoot() {
   }, [phase, refreshLicense]);
 
   if (phase === 'loading') return <SplashScreen />;
+  if (phase === 'reinstall') return <ReinstallPage installation={installation} onResume={checkAll} />;
   if (phase === 'role')    return <RolePage onChosen={checkAll} onChooseRegister={() => setPhase('pairing')} />;
   if (phase === 'pairing') return <PairingPage hostname={station?.hostname} onBack={() => setPhase('role')} />;
   if (phase === 'link')    return <LinkErrorPage code={linkError} principalName={station?.principal?.name} onRetry={checkAll} />;

@@ -333,3 +333,11 @@ test('Poste principal éteint dès le matin : la caisse redémarre, ouvre, vend 
     'session reconstituée sur le Poste principal, ventes rattachées');
   assert.equal(db.getProductById(riz.id).quantity, stockBefore - 3);
 });
+
+test('une caisse qui repart de zéro quitte le Poste principal : sa place est libérée', async () => {
+  const before = db.listLinkedRegisters().find((r) => r.code === 'C2');
+  assert.ok(before && !before.revoked_at, 'caisse active avant');
+  assert.deepEqual(await client.rpc(pairing, VERSION, 'station:leave', []), { success: true });
+  assert.ok(db.listLinkedRegisters().find((r) => r.code === 'C2').revoked_at, 'retirée du Poste principal');
+  await assert.rejects(client.rpc(pairing, VERSION, 'products:getAll', []), /REGISTER_REVOKED|révoquée/);
+});

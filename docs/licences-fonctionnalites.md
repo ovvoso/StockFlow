@@ -22,6 +22,7 @@ Référence de ce que débloque chaque type de licence. Vocabulaire : voir [CONT
 | Rôles Super Admin / Admin / Utilisateur |
 | Verrou d'inactivité, verrouillage immédiat |
 | Mot de passe du Super Admin oublié : code envoyé à l'E-mail de récupération |
+| Ce poste : repartir de zéro (caisse, une fois), tout effacer et repartir à neuf (Super Admin) |
 | Profil entreprise, devise, logo sur les tickets et PDF |
 
 ## Réservées

@@ -40,9 +40,13 @@ export default function LinkErrorPage({ code, principalName, onRetry }) {
     return () => clearInterval(id);
   }, [code, onRetry]);
 
-  async function relink() {
-    await window.api.station.forgetPairing();
-    window.api.station.relaunch();
+  // Relier à un autre Poste principal = repartir de zéro dans une nouvelle installation
+  // (docs/adr/0005) : rien de l'ancienne liaison ne se mélange à la nouvelle.
+  const [relinkMsg, setRelinkMsg] = useState(null);
+  async function relink(force = false) {
+    const r = await window.api.installation.startFresh({ force });
+    if (r.code === 'PENDING_SALES') setRelinkMsg({ pending: r.count });
+    else if (!r.success && !r.canceled) setRelinkMsg({ error: r.error });
   }
 
   // Version différente : la caisse se met à jour seule depuis le Poste principal.
@@ -57,8 +61,19 @@ export default function LinkErrorPage({ code, principalName, onRetry }) {
         {busy ? <span className="lp-submit__spinner" /> : <span>Réessayer</span>}
       </button>
       {(code === 'REGISTER_REVOKED' || code === 'PRINCIPAL_UNREACHABLE') && (
-        <button type="button" className="lic-import__switch" onClick={relink}>Relier cette caisse à un autre Poste principal</button>
+        <button type="button" className="lic-import__switch" onClick={() => relink(false)}>Relier cette caisse à un autre Poste principal</button>
       )}
+      {relinkMsg?.pending > 0 && (
+        <div className="lp-error">
+          <span>⚠</span>
+          <span>
+            {relinkMsg.pending} opération(s) faite(s) hors ligne n'ont pas encore été envoyées au Poste principal.
+            Attendez son retour, ou exportez-les pour les ressaisir.{' '}
+            <button type="button" className="lic-link" onClick={() => relink(true)}>Exporter et continuer</button>
+          </span>
+        </div>
+      )}
+      {relinkMsg?.error && <div className="lp-error"><span>⚠</span><span>{relinkMsg.error}</span></div>}
     </AuthScreen>
   );
 }
