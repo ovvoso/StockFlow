@@ -1,5 +1,11 @@
 # Historique des versions — StockFlow
 
+## 3.6.0 — 2026-10-19
+
+### Nouveautés
+
+- Un dossier par installation, caisse qui repart de zéro et effacement complet
+
 ## 3.5.0 — 2026-10-10
 
 ### Nouveautés
