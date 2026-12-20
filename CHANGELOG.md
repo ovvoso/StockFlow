@@ -1,5 +1,11 @@
 # Historique des versions — StockFlow
 
+## 3.7.0 — 2026-12-20
+
+### Nouveautés
+
+- Ticket imprimé tout seul et caisse prête pour le client suivant
+
 ## 3.6.0 — 2026-10-19
 
 ### Nouveautés
