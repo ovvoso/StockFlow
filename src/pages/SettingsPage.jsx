@@ -9,6 +9,7 @@ import SecuritySection from '../components/SecuritySection';
 import RegisterSection from '../components/RegisterSection';
 import StationSection from '../components/StationSection';
 import PosSettingsSection from '../components/PosSettingsSection';
+import PrinterSettings from '../components/PrinterSettings';
 import { useFeature } from '../context/LicenseContext';
 import UpgradeModal, { TierBadge } from '../components/license/UpgradeModal';
 import { money, currencySymbol } from '../utils/money';
@@ -647,6 +648,11 @@ export default function SettingsPage({ showToast, stores, reloadStores }) {
       </div>
 
       <CompanySection showToast={showToast} stores={stores} />
+
+      <div className="settings-section" style={{ marginTop: 32 }}>
+        <h2 className="settings-section__title">Imprimante de tickets</h2>
+      </div>
+      <div className="card settings-section"><PrinterSettings /></div>
 
       {posModeIncluded ? <PosSettingsSection showToast={showToast} /> : (
         <>

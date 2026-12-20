@@ -375,12 +375,6 @@
 .pos-pay-btn { width: 100%; padding: 16px; border: none; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); font-size: 18px; font-weight: 800; cursor: pointer; font-family: inherit; transition: all .12s; letter-spacing: .3px; }
 .pos-pay-btn:hover:not(:disabled) { filter: brightness(1.1); transform: scale(1.01); }
 .pos-pay-btn:disabled { opacity: .4; cursor: not-allowed; }
-.pos-success { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: 16px; }
-.pos-success__icon { width: 80px; height: 80px; border-radius: 50%; background: var(--success-bg); color: var(--success); font-size: 40px; display: flex; align-items: center; justify-content: center; font-weight: 800; }
-.pos-success__title { font-size: 28px; font-weight: 800; margin: 0; }
-.pos-success__sub { font-size: 18px; color: var(--text-2); margin: 0; font-family: 'JetBrains Mono', monospace; }
-.pos-success__actions { display: flex; gap: 12px; margin-top: 16px; flex-wrap: wrap; justify-content: center; }
-.pos-success__hint { font-size: 13px; color: var(--text-3); margin-top: 8px; }
 .pos-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 24px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-2); color: var(--text-1); font-size: 15px; font-weight: 600; cursor: pointer; font-family: inherit; }
 .pos-btn:hover { border-color: var(--accent); }
 .pos-btn--lg { padding: 16px 32px; font-size: 16px; }
@@ -633,28 +627,6 @@
 .pos-change--short .pos-change__value { color: var(--danger); }
 
 /* Écran succès — monnaie rendue */
-.pos-success__change-row {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  padding: 14px 28px;
-  background: var(--success-bg);
-  border: 1px solid var(--success);
-  border-radius: var(--radius);
-}
-.pos-success__change-row span:first-child {
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: .6px;
-  color: var(--success);
-}
-.pos-success__change-value {
-  font-size: 30px;
-  font-weight: 900;
-  color: var(--success);
-  font-family: 'JetBrains Mono', monospace;
-}
 
 /* ── Lock Screen ───────────────────────────────────────────── */
 .lock-overlay {
@@ -970,3 +942,22 @@
 .wipe__check { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--text-2); }
 .wipe__dir { display: flex; gap: 10px; align-items: center; font-size: 13px; color: var(--text-3); }
 .wipe__dir span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Fin de vente : à la place du panier vide, jusqu'à l'article suivant */
+.pos-done { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; padding: 24px 16px; text-align: center; animation: posDone .28s ease-out; }
+.pos-done__check { width: 60px; height: 60px; border-radius: 50%; background: var(--success); color: #fff; display: flex; align-items: center; justify-content: center; margin-bottom: 18px; }
+.pos-done__label { font-size: 14px; color: var(--text-2); }
+.pos-done__amount { font-family: 'JetBrains Mono', monospace; font-size: 38px; font-weight: 700; line-height: 1.25; color: var(--text-1); }
+.pos-done__sub { font-size: 13px; color: var(--text-3); margin-top: 2px; }
+.pos-done__actions { display: flex; gap: 8px; margin-top: 22px; }
+.pos-done__warn { margin-top: 16px; padding: 8px 14px; border: none; border-radius: var(--radius-sm); background: var(--warning-bg); color: var(--warning); font-family: inherit; font-size: 13px; cursor: pointer; }
+@keyframes posDone { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .pos-done { animation: none; } }
+
+/* Imprimante de tickets */
+.printer-row { display: flex; gap: 10px; align-items: center; }
+.printer-row select { flex: 1; min-width: 0; padding: 10px 12px; background: var(--bg-2); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-1); font-family: inherit; font-size: 14px; }
+.printer-row select:focus { border-color: var(--accent); outline: none; }
+.printer-empty { margin: 0; font-size: 14px; color: var(--text-2); }
+.printer-msg { margin: 10px 0 0; font-size: 13px; color: var(--success); }
+.printer-msg--error { color: var(--danger); }

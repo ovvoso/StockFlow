@@ -180,8 +180,13 @@ contextBridge.exposeInMainWorld('api', {
     purchases: (filters) => ipcRenderer.invoke('pdf:purchases', filters),
     barcodeLabels: (ids) => ipcRenderer.invoke('pdf:barcodeLabels', ids),
   },
+  printer: {
+    info: () => ipcRenderer.invoke('printer:info'),
+    save: (d) => ipcRenderer.invoke('printer:save', d),
+    test: () => ipcRenderer.invoke('printer:test'),
+  },
   receipt: {
-    print: (saleId) => ipcRenderer.invoke('receipt:print', saleId),
+    print: (saleId, opts) => ipcRenderer.invoke('receipt:print', saleId, opts),
     pdf:   (saleId) => ipcRenderer.invoke('receipt:pdf', saleId),
   },
   backup: {

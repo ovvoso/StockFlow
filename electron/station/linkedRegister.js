@@ -162,10 +162,10 @@ function startLinkedRegister(ipcMain, { station, app, receipt }) {
     if (String(saleId).startsWith('offline-')) return offline.receiptData(saleId);
     return remote('receipt:data', [saleId]);
   };
-  ipcMain.handle('receipt:print', async (_e, saleId) => {
+  ipcMain.handle('receipt:print', async (_e, saleId, opts) => {
     const data = await receiptData(saleId);
     if (!data) return { success: false, error: 'Vente introuvable' };
-    return receipt.printReceipt(data.sale, data.items, data.ctx);
+    return receipt.printReceipt(data.sale, data.items, data.ctx, opts);
   });
   // Ticket Z : imprimé sur l'imprimante de la caisse.
   ipcMain.handle('receipt:printZ', (_e, z, ctx) => receipt.printZ(z, ctx));

@@ -172,6 +172,7 @@ app.whenReady().then(async () => {
     station.setRole('single');
   }
   require('./handlers/station').registerCommon(ipcMain, { station, app });
+  require('./handlers/printer')(ipcMain, { station, receipt });
   require('./handlers/installation').registerCommon(ipcMain, { app, installations, station, installStamp, reinstallPrompt });
 
   if (station.getRole() === 'register' && station.getPairing()) {

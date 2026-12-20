@@ -115,7 +115,10 @@ export default function SalesPage({ showToast, storeId }) {
       showToast(msg, 'success');
       setCart([]); setClientId(''); setDiscountType('none'); setDiscountValue(0);
       setModalOpen(false);
-      setReceiptModal(r.id);
+      // Ticket imprimé tout seul ; la fenêtre ne s'ouvre que s'il n'a pas pu sortir.
+      const { auto } = await window.api.printer.info();
+      const printed = auto && (await window.api.receipt.print(r.id)).success;
+      if (!printed) setReceiptModal(r.id);
       load();
     } else showToast(r.error, 'error');
   }
@@ -142,8 +145,7 @@ export default function SalesPage({ showToast, storeId }) {
   // ── Ticket de caisse ───────────────────────────────────────
   async function handlePrintReceipt(saleId) {
     setPrinting(true);
-    showToast("Cette application ne prend pas en charge l'apercu avant impression", 'info');
-    const r = await window.api.receipt.print(saleId);
+    const r = await window.api.receipt.print(saleId, { dialog: true });
     if (r.success) showToast('Ticket envoyé à l\'imprimante', 'success');
     else if (r.error !== 'Impression annulée') showToast(r.error, 'error');
     setPrinting(false);
@@ -440,8 +442,6 @@ export default function SalesPage({ showToast, storeId }) {
       <Modal isOpen={!!receiptModal} onClose={() => setReceiptModal(null)} title="Vente enregistrée">
         <div className="receipt-confirm">
           <div className="receipt-confirm__icon">✓</div>
-          <p className="receipt-confirm__text">La vente a été enregistrée avec succès.</p>
-          <p className="receipt-confirm__sub">Souhaitez-vous générer un ticket de caisse ?</p>
           <div className="receipt-confirm__actions">
             <button className="btn btn--primary" onClick={() => { handlePrintReceipt(receiptModal); setReceiptModal(null); }} disabled={printing}>
               <Printer size={16} aria-hidden="true" /> Imprimer le ticket
@@ -450,7 +450,7 @@ export default function SalesPage({ showToast, storeId }) {
               <FileText size={16} aria-hidden="true" /> Enregistrer en PDF
             </button>
             <button className="btn btn--ghost" onClick={() => setReceiptModal(null)}>
-              Passer
+              Fermer
             </button>
           </div>
         </div>
