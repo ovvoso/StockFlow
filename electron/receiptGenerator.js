@@ -8,6 +8,11 @@ const fs = require('fs');
 
 const { formatAmount, formatMoney } = require('../shared/currency');
 const { formatTicket } = require('../shared/ticket');
+const { pickPrinter, printerProblem } = require('./printing');
+
+// Imprimante choisie sur ce poste (electron/handlers/printer.js).
+let getPrinter = () => null;
+function configure(opts) { getPrinter = opts.getPrinter; }
 
 const TICKET_WIDTH = 302; // 80mm en pixels @ 96dpi
 const PAY_LABELS = { cash: 'Espèces', mobile: 'Mobile Money', card: 'Carte' };
@@ -173,37 +178,58 @@ function buildReceiptHTML(sale, items, ctx) {
 }
 
 // ── Impression directe (imprimante thermique ou standard) ────
-async function printReceipt(sale, items, storeInfo) {
-  const html = buildReceiptHTML(sale, items, storeInfo);
+// Un ticket à la fois, dans l'ordre des ventes.
+let queue = Promise.resolve();
+function printHtml(html, opts) {
+  const job = queue.then(() => printNow(html, opts)).catch((err) => ({ success: false, error: err.message }));
+  queue = job;
+  return job;
+}
 
+/**
+ * Impression directe sur l'imprimante du poste, sans fenêtre Windows. Sans
+ * imprimante utilisable : `dialog` ouvre la fenêtre Windows (impression demandée à
+ * la main), sinon le motif est renvoyé et l'encaissement continue.
+ */
+async function printNow(html, { dialog: allowDialog = false } = {}) {
   const win = new BrowserWindow({
-    show: false,
-    width: TICKET_WIDTH + 40,
-    height: 800,
+    show: false, width: TICKET_WIDTH + 40, height: 800,
     webPreferences: { nodeIntegration: false, contextIsolation: true },
   });
+  try {
+    const { printer, code, error } = pickPrinter(await win.webContents.getPrintersAsync(), getPrinter());
+    if (!printer && !(allowDialog && code === 'NO_PRINTER')) return { success: false, code, error };
+    const problem = printerProblem(printer);
+    if (problem) return { success: false, code: 'PRINTER_ERROR', error: problem };
 
-  await win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
-  await new Promise(r => setTimeout(r, 400));
+    await win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+    // Longueur du papier = longueur du ticket : pas de papier blanc déroulé.
+    const px = await win.webContents.executeJavaScript(
+      'Promise.all([...document.images].map((i) => i.decode().catch(() => {}))).then(() => Math.ceil(document.body.getBoundingClientRect().height))');
+    const height = Math.max(90000, Math.ceil((px + 24) / 96 * 25400));
+    return await new Promise((resolve) => {
+      win.webContents.print(
+        { silent: Boolean(printer), deviceName: printer?.name, printBackground: true, pageSize: { width: 80000, height }, margins: { marginType: 'none' } },
+        (success, reason) => {
+          if (success) resolve({ success: true });
+          else if (!printer) resolve({ success: false, error: 'Impression annulée' });
+          else resolve({ success: false, code: 'PRINTER_ERROR', error: "L'imprimante ne répond pas" });
+          if (reason && !success) console.error('[Impression]', reason);
+        },
+      );
+    });
+  } finally {
+    win.destroy();
+  }
+}
 
-  return new Promise((resolve) => {
-    win.webContents.print(
-      {
-        silent: false,       // Montre le dialogue d'impression
-        printBackground: true,
-        pageSize: { width: 80000, height: 297000 }, // 80mm x auto (en microns)
-        margins: { marginType: 'none' },
-      },
-      (success, failureReason) => {
-        win.close();
-        if (success) {
-          resolve({ success: true });
-        } else {
-          resolve({ success: false, error: failureReason || 'Impression annulée' });
-        }
-      }
-    );
-  });
+function printReceipt(sale, items, storeInfo, opts) {
+  return printHtml(buildReceiptHTML(sale, items, storeInfo), opts);
+}
+
+/** Petit ticket d'essai, depuis le choix de l'imprimante. */
+function printTest() {
+  return printHtml(`<!doctype html><meta charset="utf-8"><style>*{margin:0}body{width:${TICKET_WIDTH}px;padding:16px 10px;text-align:center;font:14px 'Courier New',monospace}b{font-size:20px}</style><b>StockFlow</b><p>Imprimante prête</p>`);
 }
 
 // ── Export PDF du ticket ──────────────────────────────────────
@@ -291,17 +317,8 @@ function buildZHTML(z, ctx) {
 </body></html>`;
 }
 
-async function printZ(z, ctx) {
-  const html = buildZHTML(z, ctx);
-  const win = new BrowserWindow({ show: false, width: TICKET_WIDTH + 40, height: 800, webPreferences: { nodeIntegration: false, contextIsolation: true } });
-  await win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
-  await new Promise((r) => setTimeout(r, 400));
-  return new Promise((resolve) => {
-    win.webContents.print(
-      { silent: false, printBackground: true, pageSize: { width: 80000, height: 297000 }, margins: { marginType: 'none' } },
-      (success, failureReason) => { win.close(); resolve(success ? { success: true } : { success: false, error: failureReason || 'Impression annulée' }); },
-    );
-  });
+function printZ(z, ctx) {
+  return printHtml(buildZHTML(z, ctx), { dialog: true });
 }
 
-module.exports = { buildReceiptHTML, printReceipt, exportReceiptPDF, buildZHTML, printZ };
+module.exports = { configure, printTest, buildReceiptHTML, printReceipt, exportReceiptPDF, buildZHTML, printZ };

@@ -13,6 +13,7 @@ Référence de ce que débloque chaque type de licence. Vocabulaire : voir [CONT
 | Fonctionnalité |
 |---|
 | Ventes (écran Ventes) : scan, remise, ticket imprimé ou PDF |
+| Impression directe du ticket après la vente, imprimante propre à chaque poste |
 | Produits, catégories, codes-barres, étiquettes code-barres (PDF) |
 | Achats, retours et avoirs |
 | Clients, fournisseurs |

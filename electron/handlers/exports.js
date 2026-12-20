@@ -66,10 +66,10 @@ module.exports = function register(ipcMain, db, log, pdf, receipt) {
     return { sale, items: db.getSaleItems(saleId), ctx: getDocContext(sale.store_id) };
   });
 
-  ipcMain.handle('receipt:print', async (_e, saleId) => {
+  ipcMain.handle('receipt:print', async (_e, saleId, opts) => {
     const sale = db.getSaleById(saleId);
     if (!sale) return { success: false, error: 'Vente introuvable' };
-    return receipt.printReceipt(sale, db.getSaleItems(saleId), getDocContext(sale.store_id));
+    return receipt.printReceipt(sale, db.getSaleItems(saleId), getDocContext(sale.store_id), opts);
   });
   ipcMain.handle('receipt:pdf', async (_e, saleId) => {
     const sale = db.getSaleById(saleId);

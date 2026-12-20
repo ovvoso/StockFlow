@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { FileText, HardDrive, Printer, ShoppingCart, Wifi, WifiOff } from 'lucide-react';
+import { Check, FileText, HardDrive, Printer, ShoppingCart, Wifi, WifiOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import AppLogo from '../components/AppLogo';
 import { money, currencySymbol } from '../utils/money';
@@ -10,6 +10,8 @@ import { useStation } from '../context/StationContext';
 import { useFeature } from '../context/LicenseContext';
 import UpgradeModal, { TierBadge } from '../components/license/UpgradeModal';
 import RegisterStationDialog from '../components/RegisterStationDialog';
+import Modal from '../components/Modal';
+import PrinterSettings from '../components/PrinterSettings';
 import { OpeningDialog, ClosingDialog, MovementDialog } from '../components/cash/CashDialogs';
 import useBarcodeScanner from '../hooks/useBarcodeScanner';
 import { normalizeBarcode } from '../../shared/barcode';
@@ -38,12 +40,11 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
   const [search, setSearch] = useState('');
   const [clientId, setClientId] = useState('');
   const [processing, setProcessing] = useState(false);
-  const [lastSaleId, setLastSaleId] = useState(null);
-  const [lastTicket, setLastTicket] = useState('');
-  const [showSuccess, setShowSuccess] = useState(false);
+  // Dernière vente : affichée à la place du panier vide, jusqu'à l'article suivant.
+  const [lastSale, setLastSale] = useState(null); // { id, ticket, total, change }
+  const [printing, setPrinting] = useState(null); // null | 'busy' | 'done' | message d'erreur
+  const [printerOpen, setPrinterOpen] = useState(false);
   const [amountReceived, setAmountReceived] = useState(0);
-  const [lastChange, setLastChange] = useState(null);
-  const [lastSaleTotal, setLastSaleTotal] = useState(0);
   const [tva, setTva] = useState({ enabled: false, rate: 0 });
   const searchRef = useRef(null);
   const barcodeRef = useRef(null);
@@ -96,7 +97,7 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
     if (barcodeRef.current) barcodeRef.current.focus();
   }, []);
 
-  useBarcodeScanner((code) => scanCode(code), { enabled: !cashDialog && !upgrade && !stationOpen });
+  useBarcodeScanner((code) => scanCode(code), { enabled: !cashDialog && !upgrade && !stationOpen && !printerOpen });
 
   // Après un clic (quantité, catégorie, produit…), le curseur revient dans le champ de scan.
   function refocusScan(e) {
@@ -113,18 +114,18 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
   useEffect(() => {
     function handleKey(e) {
       if (e.key === 'Escape') {
-        if (showSuccess) { setShowSuccess(false); return; }
+        if (document.querySelector('.modal-overlay')) return;
         if (cart.length > 0 && confirm('Abandonner la vente en cours ?')) {
           setCart([]); setClientId('');
         }
       }
       if (e.key === 'F2') { e.preventDefault(); barcodeRef.current?.focus(); }
-      if (e.key === 'F4' && cart.length > 0) { e.preventDefault(); handlePayment(); }
+      if (e.key === 'F4' && cart.length > 0 && !document.querySelector('.modal-overlay')) { e.preventDefault(); handlePayment(); }
       if (e.key === 'F10') { e.preventDefault(); onExit && onExit(); }
     }
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [cart, showSuccess]);
+  }); // à chaque rendu : F4 encaisse avec le paiement et le montant affichés
 
   // ── Add product to cart ─────────────────────────────────────
   async function addProductToCart(product) {
@@ -204,7 +205,6 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
   async function scanCode(raw) {
     const code = normalizeBarcode(raw);
     if (!code) return;
-    if (showSuccess) handleNewSale();
     const product = await window.api.products.getByBarcode(code);
     if (product) {
       addProductToCart(product);
@@ -261,40 +261,39 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
     if (r.code === 'SESSION_REQUIRED') { setProcessing(false); setCashSession(null); setPayAfterOpen(true); setCashDialog('open'); return; }
 
     if (r.success) {
-      setLastSaleId(r.id);
-      setLastTicket(formatTicket(r.register_code, r.ticket_seq));
-      setLastSaleTotal(subtotal);
-      setLastChange(amountReceived > 0 ? amountReceived - subtotal : null);
-      setShowSuccess(true);
+      setLastSale({ id: r.id, ticket: formatTicket(r.register_code, r.ticket_seq), total: r.total, change: amountReceived > 0 ? amountReceived - r.total : null });
+      setPrinting(null);
       setCart([]);
       setClientId('');
       setAmountReceived(0);
+      setPaymentMethod('cash');
+      setPaymentRef('');
       load(); // refresh stock
+      barcodeRef.current?.focus();
+      // Le ticket sort tout seul ; la caisse est déjà prête pour le client suivant.
+      window.api.printer.info().then((p) => { if (p.auto && (p.selected || p.printers.length)) printTicket(r.id, false); });
     } else {
       showToast(r.error, 'error');
     }
     setProcessing(false);
   }
 
-  async function handlePrintReceipt() {
-    if (!lastSaleId) return;
-    showToast("Cette application ne prend pas en charge l'apercu avant impression", 'info');
-    await window.api.receipt.print(lastSaleId);
-    showToast('Ticket envoyé à l\'imprimante', 'success');
+  // Imprime le ticket d'une vente ; l'état n'est affiché que si c'est encore la dernière.
+  const printingId = useRef(null);
+  async function printTicket(saleId, dialog) {
+    printingId.current = saleId;
+    setPrinting('busy');
+    const res = await window.api.receipt.print(saleId, { dialog });
+    if (printingId.current !== saleId) {
+      if (!res.success) showToast(`Ticket précédent non imprimé : ${res.error}`, 'error');
+      return;
+    }
+    setPrinting(res.success ? 'done' : res.error);
   }
 
   async function handleReceiptPDF() {
-    if (!lastSaleId) return;
-    const r = await window.api.receipt.pdf(lastSaleId);
+    const r = await window.api.receipt.pdf(lastSale.id);
     if (r.success) showToast('Reçu PDF enregistré', 'success');
-  }
-
-  function handleNewSale() {
-    setShowSuccess(false);
-    setLastSaleId(null);
-    setLastChange(null);
-    setLastSaleTotal(0);
-    if (barcodeRef.current) barcodeRef.current.focus();
   }
 
   // ── Filtering ───────────────────────────────────────────────
@@ -307,37 +306,6 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
   });
 
   const f = n => Number(n).toLocaleString('fr-FR');
-
-  // ── Success overlay ─────────────────────────────────────────
-  if (showSuccess) {
-    return (
-      <div className="pos">
-        <div className="pos-success">
-          <div className="pos-success__icon">✓</div>
-          <h2 className="pos-success__title">Vente enregistrée</h2>
-          <p className="pos-success__sub">Ticket {lastTicket} — {money(lastSaleTotal)}</p>
-          {lastChange !== null && lastChange >= 0 && (
-            <div className="pos-success__change-row">
-              <span>Monnaie rendue</span>
-              <span className="pos-success__change-value">{money(lastChange)}</span>
-            </div>
-          )}
-          <div className="pos-success__actions">
-            <button className="pos-btn pos-btn--lg pos-btn--primary" onClick={handlePrintReceipt}>
-              <Printer size={18} aria-hidden="true" /> Imprimer le ticket
-            </button>
-            <button className="pos-btn pos-btn--lg" onClick={handleReceiptPDF}>
-              <FileText size={18} aria-hidden="true" /> Reçu PDF
-            </button>
-            <button className="pos-btn pos-btn--lg pos-btn--accent" onClick={handleNewSale}>
-              Nouvelle vente →
-            </button>
-          </div>
-          <p className="pos-success__hint">Appuyez sur Échap ou Entrée pour continuer</p>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="pos" onMouseUp={refocusScan}>
@@ -355,6 +323,9 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
               <HardDrive size={16} aria-hidden="true" />
             </button>
           )}
+          <button className="pos-header__exit" onClick={() => setPrinterOpen(true)} title="Imprimante" aria-label="Imprimante">
+            <Printer size={16} aria-hidden="true" />
+          </button>
           <span className="pos-header__title"><AppLogo size={24} className="pos-header__logo" /> StockFlow Caisse</span>
         </div>
         <div className="pos-header__center">
@@ -476,7 +447,34 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
           </div>
 
           <div className="pos-cart__items">
-            {cart.length === 0 ? (
+            {cart.length === 0 && lastSale ? (
+              <div className="pos-done" key={lastSale.id} role="status">
+                <span className="pos-done__check"><Check size={30} strokeWidth={3} aria-hidden="true" /></span>
+                {lastSale.change > 0 ? (
+                  <>
+                    <span className="pos-done__label">Monnaie à rendre</span>
+                    <span className="pos-done__amount">{money(lastSale.change)}</span>
+                    <span className="pos-done__sub">Encaissé {money(lastSale.total)}</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="pos-done__label">Encaissé</span>
+                    <span className="pos-done__amount">{money(lastSale.total)}</span>
+                  </>
+                )}
+                <div className="pos-done__actions">
+                  <button type="button" className="pos-btn pos-btn--sm" onClick={() => printTicket(lastSale.id, true)} disabled={printing === 'busy'}>
+                    <Printer size={15} aria-hidden="true" /> {printing === 'busy' ? 'Impression…' : printing === 'done' ? 'Réimprimer' : 'Imprimer'}
+                  </button>
+                  <button type="button" className="pos-btn pos-btn--sm" onClick={handleReceiptPDF}>
+                    <FileText size={15} aria-hidden="true" /> PDF
+                  </button>
+                </div>
+                {printing && printing !== 'busy' && printing !== 'done' && (
+                  <button type="button" className="pos-done__warn" onClick={() => setPrinterOpen(true)}>{printing}. <u>Régler</u></button>
+                )}
+              </div>
+            ) : cart.length === 0 ? (
               <div className="pos-cart__empty">
                 <span className="pos-cart__empty-icon"><ShoppingCart size={40} aria-hidden="true" /></span>
                 <p>Scannez ou cliquez un produit</p>
@@ -607,6 +605,9 @@ export default function POSPage({ showToast, storeId, onExit, onLock, exitLabel 
         </div>
       </div>
       {upgrade && <UpgradeModal featureKey="cashSessions" onClose={() => setUpgrade(false)} />}
+      {printerOpen && (
+        <Modal title="Imprimante" isOpen onClose={() => setPrinterOpen(false)} width={420}><PrinterSettings /></Modal>
+      )}
       {stationOpen && <RegisterStationDialog onClose={() => setStationOpen(false)} />}
       {cashDialog === 'open' && (
         <OpeningDialog
